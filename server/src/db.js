@@ -1,0 +1,37 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import bcrypt from 'bcryptjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+export const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_URL?.includes('localhost') ? false : { rejectUnauthorized: false },
+  max: 10,
+});
+
+export const query = (text, params) => pool.query(text, params);
+
+export async function migrate() {
+  const sql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+  await pool.query(sql);
+
+  await pool.query(
+    `INSERT INTO matches (id, team_a, team_b, status)
+     VALUES ('demo', 'India', 'Australia', 'live')
+     ON CONFLICT (id) DO NOTHING`
+  );
+
+  const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+  if (ADMIN_EMAIL && ADMIN_PASSWORD) {
+    const hash = await bcrypt.hash(ADMIN_PASSWORD, 10);
+    await pool.query(
+      `INSERT INTO users (email, password_hash, name, role)
+       VALUES ($1, $2, 'Admin', 'admin')
+       ON CONFLICT (email) DO UPDATE SET role = 'admin', password_hash = EXCLUDED.password_hash`,
+      [ADMIN_EMAIL.toLowerCase(), hash]
+    );
+  }
+}

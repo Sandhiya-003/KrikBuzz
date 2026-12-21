@@ -1,0 +1,62 @@
+import { Router } from 'express';
+import bcrypt from 'bcryptjs';
+import { query } from '../db.js';
+import { signToken, requireAuth } from '../auth.js';
+
+const router = Router();
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role });
+
+router.post('/signup', async (req, res) => {
+  const { email, password, name } = req.body || {};
+  if (typeof email !== 'string' || !EMAIL_RE.test(email)) {
+    return res.status(400).json({ error: 'Valid email required' });
+  }
+  if (typeof password !== 'string' || password.length < 8) {
+    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  }
+  if (typeof name !== 'string' || !name.trim() || name.length > 50) {
+    return res.status(400).json({ error: 'Name required (max 50 characters)' });
+  }
+
+  try {
+    const hash = await bcrypt.hash(password, 10);
+    // role is never taken from the request body: signup always creates a fan
+    const { rows } = await query(
+      `INSERT INTO users (email, password_hash, name, role)
+       VALUES ($1, $2, $3, 'fan') RETURNING id, email, name, role`,
+      [email.toLowerCase().trim(), hash, name.trim()]
+    );
+    res.status(201).json({ token: signToken(rows[0]), user: publicUser(rows[0]) });
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'Email already registered' });
+    console.error(err);
+    res.status(500).json({ error: 'Signup failed' });
+  }
+});
+
+router.post('/login', async (req, res) => {
+  const { email, password } = req.body || {};
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ error: 'Email and password required' });
+  }
+  try {
+    const { rows } = await query('SELECT * FROM users WHERE email = $1', [email.toLowerCase().trim()]);
+    const user = rows[0];
+    const ok = user && (await bcrypt.compare(password, user.password_hash));
+    if (!ok) return res.status(401).json({ error: 'Invalid email or password' });
+    res.json({ token: signToken(user), user: publicUser(user) });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Login failed' });
+  }
+});
+
+router.get('/me', requireAuth, async (req, res) => {
+  const { rows } = await query('SELECT id, email, name, role FROM users WHERE id = $1', [req.user.id]);
+  if (!rows[0]) return res.status(401).json({ error: 'User no longer exists' });
+  res.json({ user: rows[0] });
+});
+
+export default router;
