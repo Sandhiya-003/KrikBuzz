@@ -13,12 +13,22 @@ import OverChips from './OverChips.jsx';
 import BallFeed from './BallFeed.jsx';
 import PredictTab from './PredictTab.jsx';
 import LeaderboardTab from './LeaderboardTab.jsx';
+import ChatTab from './ChatTab.jsx';
 import TabBar, { TABS } from './TabBar.jsx';
 import { EmptyState, ErrorState, LoadingState } from './States.jsx';
 
 export default function MatchScreen() {
   const { user, logout } = useAuth();
-  const { state, connection, overKey, leaderboardTick, retry } = useMatchFeed('demo');
+  const {
+    state,
+    chatState,
+    addChatMessage,
+    retryChat,
+    connection,
+    overKey,
+    leaderboardTick,
+    retry,
+  } = useMatchFeed('demo');
   const [activeTab, setActiveTab] = useState('live');
   const [teams, setTeams] = useState({ teamA: 'India', teamB: 'Australia' });
   const [announcement, setAnnouncement] = useState('');
@@ -117,7 +127,19 @@ export default function MatchScreen() {
             <LeaderboardTab matchId="demo" leaderboardTick={leaderboardTick} />
           )}
 
-          {activeTab !== 'live' && activeTab !== 'predict' && activeTab !== 'leaderboard' && (
+          {activeTab === 'chat' && (
+            <ChatTab
+              matchId="demo"
+              chatState={chatState}
+              onAddMessage={addChatMessage}
+              onRetryHistory={retryChat}
+            />
+          )}
+
+          {activeTab !== 'live' &&
+            activeTab !== 'predict' &&
+            activeTab !== 'leaderboard' &&
+            activeTab !== 'chat' && (
             <div className="card state-box">
               <p>
                 <strong>{activeTabLabel}</strong> — Coming soon

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { apiFetch } from './api.js';
 import { initialMatchState, matchReducer, selectOverKey } from './matchReducer.js';
+import { chatReducer, initialChatState } from './chatReducer.js';
 
 const BASE_BACKOFF_MS = 500;
 const MAX_BACKOFF_MS = 10_000;
 
 export function useMatchFeed(matchId) {
   const [state, dispatch] = useReducer(matchReducer, initialMatchState);
+  const [chatState, dispatchChat] = useReducer(chatReducer, initialChatState);
   const [connection, setConnection] = useState(() =>
     typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'connecting'
   );
@@ -17,7 +19,25 @@ export function useMatchFeed(matchId) {
   const timerRef = useRef(null);
   const unmountedRef = useRef(false);
   const snapshotLoadedRef = useRef(false);
+  const wasReconnectingRef = useRef(false);
 
+  const loadChatHistory = useCallback(async () => {
+    dispatchChat({ type: 'loading' });
+    try {
+      const data = await apiFetch(`/api/matches/${encodeURIComponent(matchId)}/chat?limit=50`);
+      if (!unmountedRef.current) {
+        dispatchChat({ type: 'history', messages: data.messages || [] });
+      }
+    } catch (err) {
+      if (!unmountedRef.current) {
+        dispatchChat({ type: 'error', error: err.message || 'Failed to load chat' });
+      }
+    }
+  }, [matchId]);
+
+  const addChatMessage = useCallback((message) => {
+    dispatchChat({ type: 'message', message });
+  }, []);
   const clearReconnectTimer = useCallback(() => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
@@ -73,6 +93,8 @@ export function useMatchFeed(matchId) {
         dispatch({ type: 'commentary', seq: msg.seq, text: msg.text });
       } else if (msg.type === 'leaderboard_updated') {
         dispatch({ type: 'leaderboard_updated' });
+      } else if (msg.type === 'chat') {
+        dispatchChat({ type: 'message', message: msg });
       } else if (msg.type === 'reset') {
         lastSeqRef.current = 0;
         dispatch({ type: 'reset' });
@@ -82,6 +104,10 @@ export function useMatchFeed(matchId) {
         }
         backoffRef.current = BASE_BACKOFF_MS;
         setConnection('live');
+        if (wasReconnectingRef.current) {
+          wasReconnectingRef.current = false;
+          loadChatHistory();
+        }
       }
     };
 
@@ -105,6 +131,7 @@ export function useMatchFeed(matchId) {
       }
 
       setConnection('reconnecting');
+      wasReconnectingRef.current = true;
       const base = event.code === 4429 ? MAX_BACKOFF_MS : backoffRef.current;
       const jitter = Math.floor(Math.random() * 250);
       const delay = Math.min(base, MAX_BACKOFF_MS) + jitter;
@@ -147,6 +174,7 @@ export function useMatchFeed(matchId) {
   useEffect(() => {
     unmountedRef.current = false;
     loadSnapshotAndConnect();
+    loadChatHistory();
 
     const handleOnline = () => {
       backoffRef.current = BASE_BACKOFF_MS;
@@ -154,6 +182,7 @@ export function useMatchFeed(matchId) {
         connectWs();
       } else {
         loadSnapshotAndConnect();
+    loadChatHistory();
       }
     };
 
@@ -185,10 +214,13 @@ export function useMatchFeed(matchId) {
       window.removeEventListener('offline', handleOffline);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [loadSnapshotAndConnect, connectWs, clearReconnectTimer, closeSocketSilently]);
+  }, [loadSnapshotAndConnect, loadChatHistory, connectWs, clearReconnectTimer, closeSocketSilently]);
 
   return {
     state,
+    chatState,
+    addChatMessage,
+    retryChat: loadChatHistory,
     connection,
     overKey: selectOverKey(state),
     leaderboardTick: state.leaderboardTick,

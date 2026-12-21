@@ -1,0 +1,224 @@
+import { useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../lib/api.js';
+import { useAuth } from '../lib/auth.jsx';
+import { ErrorState, LoadingState } from './States.jsx';
+
+function formatRelativeTime(iso, nowMs) {
+  const diffSec = Math.max(0, Math.floor((nowMs - new Date(iso).getTime()) / 1000));
+  if (diffSec < 60) return 'just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} min ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  return `${diffHr} hr ago`;
+}
+
+export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHistory }) {
+  const { user } = useAuth();
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
+  const [canRetrySend, setCanRetrySend] = useState(false);
+  const [cooldownSec, setCooldownSec] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [showNewBtn, setShowNewBtn] = useState(false);
+
+  const listRef = useRef(null);
+  const atBottomRef = useRef(true);
+  const prevCountRef = useRef(0);
+
+  // Update relative timestamps every 30s
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Countdown timer for 429 rate limit
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const id = setTimeout(() => setCooldownSec((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [cooldownSec]);
+
+  function scrollToBottom() {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    atBottomRef.current = true;
+    setShowNewBtn(false);
+  }
+
+  function handleScroll() {
+    const el = listRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 80;
+    atBottomRef.current = nearBottom;
+    if (nearBottom) {
+      setShowNewBtn(false);
+    }
+  }
+
+  useEffect(() => {
+    const count = chatState.messages.length;
+    if (count > prevCountRef.current) {
+      if (atBottomRef.current) {
+        scrollToBottom();
+      } else {
+        setShowNewBtn(true);
+      }
+    }
+    prevCountRef.current = count;
+  }, [chatState.messages.length]);
+
+  async function submitMessage() {
+    if (!text.trim() || sending || cooldownSec > 0) return;
+    setSending(true);
+    setSendError('');
+    setCanRetrySend(false);
+
+    try {
+      const data = await apiFetch(`/api/matches/${encodeURIComponent(matchId)}/chat`, {
+        method: 'POST',
+        body: JSON.stringify({ text }),
+      });
+      if (data.message) {
+        onAddMessage(data.message);
+      }
+      setText('');
+      atBottomRef.current = true;
+    } catch (err) {
+      if (err.status === 422) {
+        setSendError('That message was blocked by chat moderation.');
+      } else if (err.status === 429) {
+        const secs = Math.max(1, Math.ceil((err.retryAfterMs || 5000) / 1000));
+        setCooldownSec(secs);
+        setSendError(`You're sending messages too fast. Try again in ${secs} s.`);
+      } else if (err.status === 400) {
+        setSendError(err.message || 'Invalid message.');
+      } else {
+        setSendError("Couldn't send. Check your connection and try again.");
+        setCanRetrySend(true);
+      }
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function handleKeyDown(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      submitMessage();
+    }
+  }
+
+  const nearLimit = text.length >= 240;
+
+  return (
+    <section className="card chat-card" aria-label="Fan chat">
+      {chatState.status === 'loading' && chatState.messages.length === 0 && <LoadingState />}
+      {chatState.status === 'error' && chatState.messages.length === 0 && (
+        <ErrorState message={chatState.error} onRetry={onRetryHistory} />
+      )}
+
+      {chatState.messages.length === 0 && chatState.status === 'ready' && (
+        <p className="muted-text state-box">No messages yet. Say hello!</p>
+      )}
+
+      {chatState.messages.length > 0 && (
+        <div className="chat-list-wrap">
+          <div
+            ref={listRef}
+            className="chat-list"
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions"
+            onScroll={handleScroll}
+          >
+            {chatState.messages.map((m) => {
+              const isMine = user && m.userId === user.id;
+              return (
+                <article
+                  key={m.id}
+                  className={`chat-msg ${isMine ? 'chat-mine' : ''}`}
+                >
+                  <div className="chat-meta">
+                    <strong>{isMine ? 'You' : m.name}</strong>
+                    <span>{formatRelativeTime(m.createdAt, nowMs)}</span>
+                  </div>
+                  <p className="chat-text">{m.text}</p>
+                </article>
+              );
+            })}
+          </div>
+
+          {showNewBtn && (
+            <button
+              type="button"
+              className="btn btn-primary chat-new-btn"
+              onClick={scrollToBottom}
+            >
+              New messages
+            </button>
+          )}
+        </div>
+      )}
+
+      {(sendError || cooldownSec > 0) && (
+        <div className="alert-error chat-alert" role="alert">
+          <span>
+            {cooldownSec > 0
+              ? `You're sending messages too fast. Try again in ${cooldownSec} s.`
+              : sendError}
+          </span>
+          {canRetrySend && (
+            <button
+              type="button"
+              className="btn"
+              style={{ marginLeft: 8 }}
+              onClick={submitMessage}
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+
+      <form
+        className="chat-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submitMessage();
+        }}
+      >
+        <label htmlFor="chat-input" className="sr-only">
+          Chat message
+        </label>
+        <textarea
+          id="chat-input"
+          className="chat-textarea"
+          rows={2}
+          maxLength={280}
+          placeholder="Say something about the match…"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={handleKeyDown}
+        />
+        <div className="chat-actions">
+          <span
+            className="muted-text"
+            style={{ fontSize: '0.8rem' }}
+            aria-live={nearLimit ? 'polite' : 'off'}
+          >
+            {text.length}/280
+          </span>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={sending || !text.trim() || cooldownSec > 0}
+          >
+            {sending ? 'Sending…' : 'Send'}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
