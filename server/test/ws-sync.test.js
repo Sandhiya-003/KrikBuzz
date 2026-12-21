@@ -83,4 +83,21 @@ describe('ws-sync', () => {
     });
     assert.equal(sync.lastSent, 3);
   });
+
+  it('never buffers chat messages or affects seq/lastSent', () => {
+    const sync = createSyncState(10);
+    assert.deepEqual(sync.onLive({ type: 'chat', id: 1, text: 'hello' }), {
+      action: 'ignore',
+      toSend: [],
+    });
+    assert.deepEqual(sync.buffer, []);
+    assert.equal(sync.lastSent, 10);
+
+    sync.goLive();
+    assert.deepEqual(sync.onLive({ type: 'chat', id: 2, text: 'hi' }), {
+      action: 'send_raw',
+      toSend: [],
+    });
+    assert.equal(sync.lastSent, 10);
+  });
 });

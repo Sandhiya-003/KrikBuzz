@@ -202,4 +202,23 @@ export function createModerator({
   };
 }
 
+const CONTROL_CHARS_RE = /[\u0000-\u0009\u000B-\u001F\u007F]/;
+
+export function validateChatText(raw) {
+  if (typeof raw !== 'string') {
+    return { ok: false, error: 'Message must be text.' };
+  }
+  const text = raw.trim();
+  if (text.length < 1) {
+    return { ok: false, error: 'Message cannot be empty.' };
+  }
+  if (text.length > 280) {
+    return { ok: false, error: 'Message must be 280 characters or fewer.' };
+  }
+  if (CONTROL_CHARS_RE.test(text)) {
+    return { ok: false, error: 'Message contains invalid control characters.' };
+  }
+  return { ok: true, text };
+}
+
 export const moderate = createModerator();

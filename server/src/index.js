@@ -8,6 +8,7 @@ import { pool, migrate } from './db.js';
 import authRouter from './routes/auth.js';
 import matchesRouter from './routes/matches.js';
 import predictionsRouter from './routes/predictions.js';
+import chatRouter from './routes/chat.js';
 import { catchUpScoring } from './predictions-scoring.js';
 import { start as startSimulator, stop as stopSimulator } from './simulator.js';
 import { attachWebSocket, closeAllWebSockets } from './ws.js';
@@ -23,6 +24,7 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRouter);
 app.use('/api/matches', matchesRouter);
 app.use('/api/matches', predictionsRouter);
+app.use('/api/matches', chatRouter);
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
