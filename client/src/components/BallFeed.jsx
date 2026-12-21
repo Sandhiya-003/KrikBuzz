@@ -46,7 +46,7 @@ export default function BallFeed({ feed, commentaryBySeq, onAnnounce }) {
       <ul className="feed-list">
         {visible.map((b) => {
           const badge = eventBadge(b);
-          const commentary = commentaryBySeq[b.seq] ?? b.commentary;
+          const commentary = b.commentary || commentaryBySeq[b.seq];
           return (
             <li key={b.seq} className="feed-item">
               <div className="feed-top">

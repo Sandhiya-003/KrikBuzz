@@ -104,6 +104,17 @@ export function useMatchFeed(matchId) {
         }
         backoffRef.current = BASE_BACKOFF_MS;
         setConnection('live');
+        const sinceComment = Math.max(0, lastSeqRef.current - 40);
+        apiFetch(`/api/matches/${encodeURIComponent(matchId)}/commentary?since=${sinceComment}`)
+          .then((data) => {
+            if (unmountedRef.current) return;
+            for (const c of data.commentary || []) {
+              dispatch({ type: 'commentary', seq: c.seq, text: c.text });
+            }
+          })
+          .catch(() => {
+            // non-fatal
+          });
         if (wasReconnectingRef.current) {
           wasReconnectingRef.current = false;
           loadChatHistory();

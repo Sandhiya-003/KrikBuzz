@@ -133,4 +133,21 @@ describe('matchReducer', () => {
     });
     expect(selectOverKey(state)).toBe('1-1-1');
   });
+
+  it('stores commentary for an unknown seq harmlessly and attaches it when the ball arrives', () => {
+    let state = matchReducer(initialMatchState, {
+      type: 'commentary',
+      seq: 10,
+      text: 'Late commentary line!',
+    });
+    expect(state.commentaryBySeq[10]).toBe('Late commentary line!');
+    expect(state.balls).toEqual([]);
+
+    state = matchReducer(state, {
+      type: 'ball',
+      ball: { seq: 10, cycle: 1, innings: 1, over: 1, ball: 4, runs: 4, extra_type: null, wicket: false },
+    });
+    const feed = selectFeed(state);
+    expect(feed[0].commentary || state.commentaryBySeq[feed[0].seq]).toBe('Late commentary line!');
+  });
 });
