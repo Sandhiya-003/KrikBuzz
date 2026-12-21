@@ -16,26 +16,25 @@ function eventBadge(b) {
   return { label: `${b.runs} ${b.runs === 1 ? 'run' : 'runs'}`, cls: '' };
 }
 
-export default function BallFeed({ feed, commentaryBySeq }) {
+export default function BallFeed({ feed, commentaryBySeq, onAnnounce }) {
   const [showAll, setShowAll] = useState(false);
-  const [announcement, setAnnouncement] = useState('');
 
   const latest = feed[0];
   useEffect(() => {
-    if (!latest) return;
+    if (!latest || !onAnnounce) return;
     if (latest.wicket) {
-      setAnnouncement(`Wicket! ${latest.batter} out, bowled by ${latest.bowler}.`);
+      onAnnounce(`Wicket! ${latest.batter} out, bowled by ${latest.bowler}.`);
     } else if (latest.runs === 4 && !latest.extra_type) {
-      setAnnouncement(`Four runs by ${latest.batter}.`);
+      onAnnounce(`Four runs by ${latest.batter}.`);
     } else if (latest.runs === 6 && !latest.extra_type) {
-      setAnnouncement(`Six runs by ${latest.batter}.`);
+      onAnnounce(`Six runs by ${latest.batter}.`);
     } else if (latest.ball === 6 && isLegal(latest)) {
       const overRuns = feed
         .filter((b) => b.innings === latest.innings && b.over === latest.over)
         .reduce((sum, b) => sum + b.runs, 0);
-      setAnnouncement(`End of over ${latest.over + 1}. ${overRuns} runs in the over.`);
+      onAnnounce(`End of over ${latest.over + 1}. ${overRuns} runs in the over.`);
     }
-  }, [latest, feed]);
+  }, [latest, feed, onAnnounce]);
 
   if (!feed || feed.length === 0) return null;
 
@@ -44,10 +43,6 @@ export default function BallFeed({ feed, commentaryBySeq }) {
 
   return (
     <section className="card" aria-label="Ball by ball feed">
-      <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {announcement}
-      </div>
-
       <ul className="feed-list">
         {visible.map((b) => {
           const badge = eventBadge(b);

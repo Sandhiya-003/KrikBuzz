@@ -7,6 +7,7 @@ export const initialMatchState = {
   lastSeq: 0,
   balls: [],
   commentaryBySeq: {},
+  leaderboardTick: 0,
 };
 
 function sortUniqueBalls(balls) {
@@ -91,6 +92,12 @@ export function matchReducer(state, action) {
         },
       };
 
+    case 'leaderboard_updated':
+      return {
+        ...state,
+        leaderboardTick: state.leaderboardTick + 1,
+      };
+
     default:
       return state;
   }
@@ -108,4 +115,10 @@ export function selectCurrentOverDeliveries(state) {
 
 export function selectFeed(state) {
   return [...state.balls].reverse();
+}
+
+export function selectOverKey(state) {
+  if (state.balls.length === 0) return null;
+  const last = state.balls[state.balls.length - 1];
+  return `${last.cycle}-${last.innings}-${last.over}`;
 }

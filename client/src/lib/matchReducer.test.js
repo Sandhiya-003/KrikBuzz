@@ -5,6 +5,7 @@ import {
   selectScoreboard,
   selectCurrentOverDeliveries,
   selectFeed,
+  selectOverKey,
 } from './matchReducer.js';
 
 describe('matchReducer', () => {
@@ -111,5 +112,25 @@ describe('matchReducer', () => {
 
     expect(selectCurrentOverDeliveries(state).map((b) => b.seq)).toEqual([5]);
     expect(selectFeed(state).map((b) => b.seq)).toEqual([5, 4, 3, 2, 1]);
+  });
+
+  it('increments leaderboardTick on leaderboard_updated and updates overKey when a new over starts', () => {
+    let state = matchReducer(initialMatchState, {
+      type: 'snapshot',
+      cycle: 1,
+      lastSeq: 1,
+      balls: [{ seq: 1, cycle: 1, innings: 1, over: 0, ball: 1, runs: 1, extra_type: null, wicket: false }],
+    });
+    expect(selectOverKey(state)).toBe('1-1-0');
+    expect(state.leaderboardTick).toBe(0);
+
+    state = matchReducer(state, { type: 'leaderboard_updated' });
+    expect(state.leaderboardTick).toBe(1);
+
+    state = matchReducer(state, {
+      type: 'ball',
+      ball: { seq: 2, cycle: 1, innings: 1, over: 1, ball: 1, runs: 4, extra_type: null, wicket: false },
+    });
+    expect(selectOverKey(state)).toBe('1-1-1');
   });
 });

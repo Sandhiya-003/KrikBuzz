@@ -11,14 +11,17 @@ import ConnectionBadge from './ConnectionBadge.jsx';
 import Scoreboard from './Scoreboard.jsx';
 import OverChips from './OverChips.jsx';
 import BallFeed from './BallFeed.jsx';
+import PredictTab from './PredictTab.jsx';
+import LeaderboardTab from './LeaderboardTab.jsx';
 import TabBar, { TABS } from './TabBar.jsx';
 import { EmptyState, ErrorState, LoadingState } from './States.jsx';
 
 export default function MatchScreen() {
   const { user, logout } = useAuth();
-  const { state, connection, retry } = useMatchFeed('demo');
+  const { state, connection, overKey, leaderboardTick, retry } = useMatchFeed('demo');
   const [activeTab, setActiveTab] = useState('live');
   const [teams, setTeams] = useState({ teamA: 'India', teamB: 'Australia' });
+  const [announcement, setAnnouncement] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -61,12 +64,16 @@ export default function MatchScreen() {
       <TabBar activeTab={activeTab} onChange={setActiveTab} />
 
       <main id="main-content" className="main-content">
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {announcement}
+        </div>
+
         <div
           role="tabpanel"
           id={`panel-${activeTab}`}
           aria-labelledby={`tab-${activeTab}`}
         >
-          {activeTab === 'live' ? (
+          {activeTab === 'live' && (
             <>
               <div className="conn-bar">
                 <ConnectionBadge status={connection} />
@@ -87,13 +94,30 @@ export default function MatchScreen() {
                       <BallFeed
                         feed={feed}
                         commentaryBySeq={state.commentaryBySeq}
+                        onAnnounce={setAnnouncement}
                       />
                     </>
                   )}
                 </>
               )}
             </>
-          ) : (
+          )}
+
+          {activeTab === 'predict' && (
+            <PredictTab
+              matchId="demo"
+              overKey={overKey}
+              connection={connection}
+              leaderboardTick={leaderboardTick}
+              onAnnounce={setAnnouncement}
+            />
+          )}
+
+          {activeTab === 'leaderboard' && (
+            <LeaderboardTab matchId="demo" leaderboardTick={leaderboardTick} />
+          )}
+
+          {activeTab !== 'live' && activeTab !== 'predict' && activeTab !== 'leaderboard' && (
             <div className="card state-box">
               <p>
                 <strong>{activeTabLabel}</strong> — Coming soon

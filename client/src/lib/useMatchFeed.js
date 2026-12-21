@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { apiFetch } from './api.js';
-import { initialMatchState, matchReducer } from './matchReducer.js';
+import { initialMatchState, matchReducer, selectOverKey } from './matchReducer.js';
 
 const BASE_BACKOFF_MS = 500;
 const MAX_BACKOFF_MS = 10_000;
@@ -71,6 +71,8 @@ export function useMatchFeed(matchId) {
         dispatch({ type: 'ball', ball: msg });
       } else if (msg.type === 'commentary') {
         dispatch({ type: 'commentary', seq: msg.seq, text: msg.text });
+      } else if (msg.type === 'leaderboard_updated') {
+        dispatch({ type: 'leaderboard_updated' });
       } else if (msg.type === 'reset') {
         lastSeqRef.current = 0;
         dispatch({ type: 'reset' });
@@ -188,6 +190,8 @@ export function useMatchFeed(matchId) {
   return {
     state,
     connection,
+    overKey: selectOverKey(state),
+    leaderboardTick: state.leaderboardTick,
     retry: loadSnapshotAndConnect,
   };
 }
