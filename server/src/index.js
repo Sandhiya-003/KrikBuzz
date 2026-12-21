@@ -4,10 +4,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
-import { migrate } from './db.js';
+import { pool, migrate } from './db.js';
 import authRouter from './routes/auth.js';
 import matchesRouter from './routes/matches.js';
-import { start as startSimulator } from './simulator.js';
+import { start as startSimulator, stop as stopSimulator } from './simulator.js';
+import { attachWebSocket, closeAllWebSockets } from './ws.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(__dirname, '../../client/dist');
@@ -29,6 +30,7 @@ app.get('*', (req, res, next) => {
 });
 
 export const server = http.createServer(app);
+attachWebSocket(server);
 
 const PORT = process.env.PORT || 4000;
 if (process.env.NODE_ENV !== 'test') {
@@ -38,5 +40,13 @@ if (process.env.NODE_ENV !== 'test') {
     if (process.env.SIM_AUTOSTART !== 'false') {
       startSimulator();
     }
+  });
+
+  process.on('SIGTERM', async () => {
+    stopSimulator();
+    closeAllWebSockets();
+    await new Promise((resolve) => server.close(resolve));
+    await pool.end();
+    process.exit(0);
   });
 }
