@@ -1,23 +1,26 @@
-import { useEffect, useState } from 'react';
+import { AuthProvider, useAuth } from './lib/auth.jsx';
+import AuthScreen from './components/AuthScreen.jsx';
+import MatchScreen from './components/MatchScreen.jsx';
+import { LoadingState } from './components/States.jsx';
+
+function AppShell() {
+  const { user, checking } = useAuth();
+
+  if (checking) {
+    return (
+      <main className="main-content" id="main-content">
+        <LoadingState />
+      </main>
+    );
+  }
+
+  return user ? <MatchScreen /> : <AuthScreen />;
+}
 
 export default function App() {
-  const [state, setState] = useState('loading');
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((r) => r.json())
-      .then((d) => setState(d.status === 'ok' ? 'ok' : 'error'))
-      .catch(() => setState('error'));
-  }, []);
-
   return (
-    <main style={{ fontFamily: 'system-ui', padding: 24 }}>
-      <h1>Krikbuzz Live</h1>
-      <p role="status">
-        {state === 'loading' && 'Connecting to server…'}
-        {state === 'ok' && 'Server is up ✅'}
-        {state === 'error' && 'Cannot reach the server.'}
-      </p>
-    </main>
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
   );
 }
