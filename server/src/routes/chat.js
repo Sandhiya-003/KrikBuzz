@@ -50,21 +50,23 @@ router.post('/:id/chat', requireAuth, async (req, res) => {
     }
 
     const { rows } = await query(
-      `INSERT INTO messages (match_id, user_id, text)
-       VALUES ($1, $2, $3)
-       RETURNING id, match_id, user_id, text, created_at`,
+      `WITH ins AS (
+         INSERT INTO messages (match_id, user_id, text)
+         VALUES ($1, $2, $3)
+         RETURNING id, match_id, user_id, text, created_at
+       )
+       SELECT ins.id, ins.match_id, ins.user_id, u.name, ins.text, ins.created_at
+       FROM ins
+       JOIN users u ON u.id = ins.user_id`,
       [matchId, req.user.id, valid.text]
     );
     const row = rows[0];
-
-    const { rows: userRows } = await query('SELECT name FROM users WHERE id = $1', [req.user.id]);
-    const name = userRows[0]?.name || 'Fan';
 
     const message = {
       id: Number(row.id),
       matchId: row.match_id,
       userId: row.user_id,
-      name,
+      name: row.name,
       text: row.text,
       createdAt: row.created_at,
     };
