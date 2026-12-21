@@ -29,5 +29,19 @@ export function requireAuth(req, res, next) {
   }
 }
 
+export function optionalAuth(req, _res, next) {
+  const header = req.headers.authorization || '';
+  const [scheme, token] = header.split(' ');
+  if (scheme === 'Bearer' && token) {
+    try {
+      const payload = verifyToken(token);
+      req.user = { id: payload.sub, role: payload.role };
+    } catch {
+      // ignore invalid token for optionalAuth
+    }
+  }
+  next();
+}
+
 export const requireRole = (role) => (req, res, next) =>
   req.user?.role === role ? next() : res.status(403).json({ error: 'Forbidden' });

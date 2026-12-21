@@ -14,6 +14,10 @@ export const pool = new pg.Pool({
 
 export const query = (text, params) => pool.query(text, params);
 
+export async function withMatchLock(client, matchId) {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`match:${matchId}`]);
+}
+
 export async function migrate() {
   const sql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
   await pool.query(sql);
