@@ -45,3 +45,16 @@ export function computeScoreboard(balls) {
     lastBall,
   };
 }
+
+export function buildSnapshot(matchId, balls) {
+  if (!balls || balls.length === 0) {
+    return { matchId, cycle: 1, lastSeq: 0, balls: [] };
+  }
+  const last = balls[balls.length - 1];
+  return {
+    matchId,
+    cycle: last.cycle,
+    lastSeq: last.seq,
+    balls,
+  };
+}

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { query } from '../db.js';
 import { requireAuth, requireRole } from '../auth.js';
-import { computeScoreboard } from '../scoreboard.js';
+import { computeScoreboard, buildSnapshot } from '../scoreboard.js';
 import { bowlNext, toBallMessage } from '../simulator.js';
 
 const router = Router();
@@ -68,6 +68,20 @@ router.get('/:id/balls', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to load balls' });
+  }
+});
+
+router.get('/:id/snapshot', async (req, res) => {
+  try {
+    if (!(await matchExists(req.params.id))) {
+      return res.status(404).json({ error: 'Match not found' });
+    }
+
+    const balls = await getCurrentCycleBalls(req.params.id);
+    res.json(buildSnapshot(req.params.id, balls));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to load snapshot' });
   }
 });
 
