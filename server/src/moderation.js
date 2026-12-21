@@ -1,4 +1,5 @@
 import { WORDS, STRICT } from './moderation-words.js';
+import { createBreaker } from './breaker.js';
 
 export const SYSTEM_INSTRUCTION =
   'You are a content moderator for a live cricket fan chat watched by Indian fans; messages may be English, Hindi, Tamil or Hinglish. ' +
@@ -151,8 +152,7 @@ export function createModerator({
   cooldownMs = 60_000,
 } = {}) {
   let inFlight = 0;
-  let consecutiveFailures = 0;
-  let openUntil = 0;
+  const breaker = createBreaker({ failureThreshold, cooldownMs, now });
 
   return async function moderate(text, deps = {}) {
     if (isLinkBlocked(text) || wordListCheck(text, deps.list).blocked) {
@@ -164,8 +164,7 @@ export function createModerator({
       return { allowed: true, source: 'unavailable' };
     }
 
-    const t = now();
-    if (consecutiveFailures >= failureThreshold && t < openUntil) {
+    if (breaker.isOpen()) {
       return { allowed: true, source: 'unavailable' };
     }
 
@@ -183,15 +182,11 @@ export function createModerator({
       });
 
       if (result.abusive === null) {
-        consecutiveFailures += 1;
-        if (consecutiveFailures >= failureThreshold) {
-          openUntil = now() + cooldownMs;
-        }
+        breaker.onFailure();
         return { allowed: true, source: 'unavailable' };
       }
 
-      consecutiveFailures = 0;
-      openUntil = 0;
+      breaker.onSuccess();
       return {
         allowed: !result.abusive,
         source: 'gemini',
