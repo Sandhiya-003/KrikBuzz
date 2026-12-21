@@ -7,6 +7,7 @@ import cors from 'cors';
 import { migrate } from './db.js';
 import authRouter from './routes/auth.js';
 import matchesRouter from './routes/matches.js';
+import { start as startSimulator } from './simulator.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(__dirname, '../../client/dist');
@@ -32,5 +33,10 @@ export const server = http.createServer(app);
 const PORT = process.env.PORT || 4000;
 if (process.env.NODE_ENV !== 'test') {
   await migrate();
-  server.listen(PORT, () => console.log(`Krikbuzz server on :${PORT}`));
+  server.listen(PORT, () => {
+    console.log(`Krikbuzz server on :${PORT}`);
+    if (process.env.SIM_AUTOSTART !== 'false') {
+      startSimulator();
+    }
+  });
 }

@@ -1,0 +1,156 @@
+import { query } from './db.js';
+import { isLegal } from './scoreboard.js';
+import { buildScript } from './simulator-script.js';
+import hub from './hub.js';
+
+const DEFAULT_MATCH_ID = 'demo';
+const script = buildScript(42);
+
+let initialized = false;
+let lastSeq = 0;
+let cycle = 1;
+let position = 0;
+
+let running = false;
+let timer = null;
+let mutex = Promise.resolve();
+
+export function toBallMessage(row) {
+  return {
+    type: 'ball',
+    matchId: row.match_id,
+    seq: Number(row.seq),
+    cycle: Number(row.cycle),
+    innings: row.innings,
+    over: row.over,
+    ball: row.ball,
+    runs: row.runs,
+    extra_type: row.extra_type ?? null,
+    wicket: row.wicket,
+    batter: row.batter,
+    bowler: row.bowler,
+    commentary: row.commentary ?? null,
+    legal: isLegal(row),
+  };
+}
+
+function withMutex(fn) {
+  const next = mutex.then(fn, fn);
+  mutex = next.catch(() => {});
+  return next;
+}
+
+async function recoverState(matchId) {
+  const { rows: maxRows } = await query(
+    `SELECT COALESCE(MAX(seq), 0)::int AS max_seq,
+            COALESCE(MAX(cycle), 1)::int AS max_cycle
+     FROM balls WHERE match_id = $1`,
+    [matchId]
+  );
+  lastSeq = maxRows[0].max_seq;
+  cycle = maxRows[0].max_cycle;
+
+  const { rows: countRows } = await query(
+    `SELECT COUNT(*)::int AS cnt FROM balls WHERE match_id = $1 AND cycle = $2`,
+    [matchId, cycle]
+  );
+  position = countRows[0].cnt;
+
+  if (position >= script.length) {
+    cycle += 1;
+    position = 0;
+  }
+  initialized = true;
+}
+
+export function bowlNext(matchId = DEFAULT_MATCH_ID) {
+  return withMutex(async () => {
+    if (!initialized) {
+      await recoverState(matchId);
+    }
+
+    const delivery = script[position];
+    const nextSeq = lastSeq + 1;
+
+    const { rows } = await query(
+      `INSERT INTO balls
+         (match_id, seq, cycle, innings, over, ball, runs, extra_type, wicket, batter, bowler, commentary)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)
+       RETURNING *`,
+      [
+        matchId,
+        nextSeq,
+        cycle,
+        delivery.innings,
+        delivery.over,
+        delivery.ball,
+        delivery.runs,
+        delivery.extra_type,
+        delivery.wicket,
+        delivery.batter,
+        delivery.bowler,
+      ]
+    );
+
+    // Advance in-memory state only after INSERT succeeds
+    lastSeq = nextSeq;
+    position += 1;
+
+    if (position >= script.length) {
+      const completedCycle = cycle;
+      cycle += 1;
+      position = 0;
+      try {
+        await query('DELETE FROM balls WHERE match_id = $1 AND cycle < $2', [
+          matchId,
+          completedCycle - 50,
+        ]);
+      } catch (err) {
+        console.error('Ball retention cleanup failed:', err);
+      }
+    }
+
+    const msg = toBallMessage(rows[0]);
+    hub.publish(matchId, msg);
+    return msg;
+  });
+}
+
+function scheduleNext() {
+  if (!running) return;
+  const interval = Number(process.env.BALL_INTERVAL_MS) || 2500;
+  timer = setTimeout(async () => {
+    try {
+      await bowlNext(DEFAULT_MATCH_ID);
+    } catch (err) {
+      console.error('Simulator tick error:', err);
+    } finally {
+      scheduleNext();
+    }
+  }, interval);
+}
+
+export function start() {
+  if (running) return;
+  running = true;
+  scheduleNext();
+}
+
+export function stop() {
+  running = false;
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+}
+
+export function getState() {
+  return {
+    running,
+    initialized,
+    lastSeq,
+    cycle,
+    position,
+    scriptLength: script.length,
+  };
+}
