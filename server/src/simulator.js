@@ -1,6 +1,7 @@
-import { query } from './db.js';
+import { pool, query, withMatchLock } from './db.js';
 import { isLegal } from './scoreboard.js';
 import { buildScript } from './simulator-script.js';
+import { scoreOver } from './predictions-scoring.js';
 import hub from './hub.js';
 
 const DEFAULT_MATCH_ID = 'demo';
@@ -71,47 +72,67 @@ export function bowlNext(matchId = DEFAULT_MATCH_ID) {
 
     const delivery = script[position];
     const nextSeq = lastSeq + 1;
+    let insertedRow;
 
-    const { rows } = await query(
-      `INSERT INTO balls
-         (match_id, seq, cycle, innings, over, ball, runs, extra_type, wicket, batter, bowler, commentary)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)
-       RETURNING *`,
-      [
-        matchId,
-        nextSeq,
-        cycle,
-        delivery.innings,
-        delivery.over,
-        delivery.ball,
-        delivery.runs,
-        delivery.extra_type,
-        delivery.wicket,
-        delivery.batter,
-        delivery.bowler,
-      ]
-    );
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await withMatchLock(client, matchId);
 
-    // Advance in-memory state only after INSERT succeeds
+      const { rows } = await client.query(
+        `INSERT INTO balls
+           (match_id, seq, cycle, innings, over, ball, runs, extra_type, wicket, batter, bowler, commentary)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)
+         RETURNING *`,
+        [
+          matchId,
+          nextSeq,
+          cycle,
+          delivery.innings,
+          delivery.over,
+          delivery.ball,
+          delivery.runs,
+          delivery.extra_type,
+          delivery.wicket,
+          delivery.batter,
+          delivery.bowler,
+        ]
+      );
+      insertedRow = rows[0];
+
+      if (position + 1 >= script.length) {
+        await client.query('DELETE FROM balls WHERE match_id = $1 AND cycle < $2', [
+          matchId,
+          cycle - 50,
+        ]);
+      }
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    // Advance in-memory state only after COMMIT succeeds
     lastSeq = nextSeq;
     position += 1;
 
     if (position >= script.length) {
-      const completedCycle = cycle;
       cycle += 1;
       position = 0;
-      try {
-        await query('DELETE FROM balls WHERE match_id = $1 AND cycle < $2', [
-          matchId,
-          completedCycle - 50,
-        ]);
-      } catch (err) {
-        console.error('Ball retention cleanup failed:', err);
-      }
     }
 
-    const msg = toBallMessage(rows[0]);
+    const msg = toBallMessage(insertedRow);
     hub.publish(matchId, msg);
+
+    if (msg.ball === 6 && isLegal(msg)) {
+      scoreOver(matchId, msg.cycle, msg.innings, msg.over).catch((err) => {
+        console.error('Background over scoring failed:', err);
+      });
+    }
+
     return msg;
   });
 }

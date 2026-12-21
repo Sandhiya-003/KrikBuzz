@@ -88,7 +88,7 @@ function getOrCreateMatchEntry(matchId) {
     const serialized = JSON.stringify(msg);
     for (const client of [...clients]) {
       const res = client.sync.onLive(msg);
-      if (res.action === 'send') {
+      if (res.action === 'send' || res.action === 'send_raw') {
         safeSend(client.ws, serialized);
       } else if (res.action === 'catchup') {
         runCatchup(matchId, client);

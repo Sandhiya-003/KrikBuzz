@@ -44,6 +44,13 @@ export function createSyncState(since = 0) {
   }
 
   function onLive(msg) {
+    if (msg.type && msg.type !== 'ball') {
+      return {
+        action: state.phase === 'live' ? 'send_raw' : 'ignore',
+        toSend: [],
+      };
+    }
+
     if (state.phase === 'syncing') {
       state.buffer.push(msg);
       return { action: 'buffered', toSend: [] };

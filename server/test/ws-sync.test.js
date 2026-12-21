@@ -64,4 +64,23 @@ describe('ws-sync', () => {
     const replayed = sync.onReplay([{ seq: 1 }, { seq: 2 }]);
     assert.deepEqual(replayed.map((m) => m.seq), [1, 2]);
   });
+
+  it('never buffers non-ball messages or changes lastSent', () => {
+    const sync = createSyncState(3);
+    // During syncing, non-ball message is ignored (not buffered)
+    assert.deepEqual(sync.onLive({ type: 'leaderboard_updated', cycle: 1, innings: 1, over: 0 }), {
+      action: 'ignore',
+      toSend: [],
+    });
+    assert.deepEqual(sync.buffer, []);
+    assert.equal(sync.lastSent, 3);
+
+    // During live, non-ball message returns send_raw without touching lastSent
+    sync.goLive();
+    assert.deepEqual(sync.onLive({ type: 'leaderboard_updated', cycle: 1, innings: 1, over: 0 }), {
+      action: 'send_raw',
+      toSend: [],
+    });
+    assert.equal(sync.lastSent, 3);
+  });
 });
