@@ -1,3 +1,6 @@
+export const INNINGS_PER_MATCH = 2;
+export const OVERS_PER_INNINGS = 5;
+
 const INDIA_BATTERS = [
   'Rohit Sharma',
   'Yashasvi Jaiswal',
@@ -70,7 +73,7 @@ function simulateInnings(inningsNum, batters, bowlers, rand) {
   let nextBatterIdx = 2;
   let wickets = 0;
 
-  for (let over = 0; over < 5; over++) {
+  for (let over = 0; over < OVERS_PER_INNINGS; over++) {
     const bowler = bowlers[over % bowlers.length];
     let legalSoFar = 0;
 
