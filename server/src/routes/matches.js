@@ -71,6 +71,35 @@ router.get('/:id/balls', async (req, res) => {
   }
 });
 
+router.get('/:id/commentary', async (req, res) => {
+  const rawSince = req.query.since ?? '0';
+  if (typeof rawSince !== 'string' || !/^\d+$/.test(rawSince)) {
+    return res.status(400).json({ error: 'since must be a non-negative integer' });
+  }
+  const since = Number(rawSince);
+
+  try {
+    if (!(await matchExists(req.params.id))) {
+      return res.status(404).json({ error: 'Match not found' });
+    }
+
+    const { rows } = await query(
+      `SELECT seq, commentary AS text
+       FROM balls
+       WHERE match_id = $1 AND seq > $2 AND commentary IS NOT NULL
+       ORDER BY seq ASC
+       LIMIT 200`,
+      [req.params.id, since]
+    );
+    res.json({
+      commentary: rows.map((r) => ({ seq: Number(r.seq), text: r.text })),
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to load commentary' });
+  }
+});
+
 router.get('/:id/snapshot', async (req, res) => {
   try {
     if (!(await matchExists(req.params.id))) {

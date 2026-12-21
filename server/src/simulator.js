@@ -2,6 +2,7 @@ import { pool, query, withMatchLock } from './db.js';
 import { isLegal } from './scoreboard.js';
 import { buildScript } from './simulator-script.js';
 import { scoreOver } from './predictions-scoring.js';
+import commentary from './commentary.js';
 import hub from './hub.js';
 
 const DEFAULT_MATCH_ID = 'demo';
@@ -70,8 +71,10 @@ export function bowlNext(matchId = DEFAULT_MATCH_ID) {
       await recoverState(matchId);
     }
 
-    const delivery = script[position];
+    const deliveryPosition = position;
+    const delivery = script[deliveryPosition];
     const nextSeq = lastSeq + 1;
+    const cachedCommentary = commentary.lookup(deliveryPosition, delivery);
     let insertedRow;
 
     const client = await pool.connect();
@@ -82,7 +85,7 @@ export function bowlNext(matchId = DEFAULT_MATCH_ID) {
       const { rows } = await client.query(
         `INSERT INTO balls
            (match_id, seq, cycle, innings, over, ball, runs, extra_type, wicket, batter, bowler, commentary)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          RETURNING *`,
         [
           matchId,
@@ -96,11 +99,12 @@ export function bowlNext(matchId = DEFAULT_MATCH_ID) {
           delivery.wicket,
           delivery.batter,
           delivery.bowler,
+          cachedCommentary,
         ]
       );
       insertedRow = rows[0];
 
-      if (position + 1 >= script.length) {
+      if (deliveryPosition + 1 >= script.length) {
         await client.query('DELETE FROM balls WHERE match_id = $1 AND cycle < $2', [
           matchId,
           cycle - 50,
@@ -119,13 +123,27 @@ export function bowlNext(matchId = DEFAULT_MATCH_ID) {
     lastSeq = nextSeq;
     position += 1;
 
+    let completedCycle = null;
     if (position >= script.length) {
+      completedCycle = cycle;
       cycle += 1;
       position = 0;
     }
 
     const msg = toBallMessage(insertedRow);
     hub.publish(matchId, msg);
+
+    if (cachedCommentary === null) {
+      commentary.onBallPublishedWithoutCommentary({
+        seq: msg.seq,
+        position: deliveryPosition,
+        delivery,
+      });
+    }
+
+    if (completedCycle !== null) {
+      commentary.onCycleComplete(completedCycle);
+    }
 
     if (msg.ball === 6 && isLegal(msg)) {
       scoreOver(matchId, msg.cycle, msg.innings, msg.over).catch((err) => {

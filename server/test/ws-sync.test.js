@@ -100,4 +100,21 @@ describe('ws-sync', () => {
     });
     assert.equal(sync.lastSent, 10);
   });
+
+  it('never buffers commentary messages or affects seq/lastSent', () => {
+    const sync = createSyncState(10);
+    assert.deepEqual(sync.onLive({ type: 'commentary', seq: 9, text: 'Nice shot' }), {
+      action: 'ignore',
+      toSend: [],
+    });
+    assert.deepEqual(sync.buffer, []);
+    assert.equal(sync.lastSent, 10);
+
+    sync.goLive();
+    assert.deepEqual(sync.onLive({ type: 'commentary', seq: 9, text: 'Nice shot' }), {
+      action: 'send_raw',
+      toSend: [],
+    });
+    assert.equal(sync.lastSent, 10);
+  });
 });

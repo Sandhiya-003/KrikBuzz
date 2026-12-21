@@ -55,3 +55,10 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 
 CREATE INDEX IF NOT EXISTS idx_messages_match ON messages (match_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS commentary_cache (
+  fingerprint TEXT PRIMARY KEY,
+  position    INTEGER NOT NULL,
+  text        TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);

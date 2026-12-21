@@ -10,6 +10,8 @@ import matchesRouter from './routes/matches.js';
 import predictionsRouter from './routes/predictions.js';
 import chatRouter from './routes/chat.js';
 import { catchUpScoring } from './predictions-scoring.js';
+import commentary from './commentary.js';
+import { buildScript } from './simulator-script.js';
 import { start as startSimulator, stop as stopSimulator } from './simulator.js';
 import { attachWebSocket, closeAllWebSockets } from './ws.js';
 
@@ -41,6 +43,7 @@ const PORT = process.env.PORT || 4000;
 if (process.env.NODE_ENV !== 'test') {
   await migrate();
   await catchUpScoring('demo');
+  await commentary.init({ script: buildScript(42), matchId: 'demo' });
   server.listen(PORT, () => {
     console.log(`Krikbuzz server on :${PORT}`);
     if (process.env.SIM_AUTOSTART !== 'false') {
@@ -50,6 +53,7 @@ if (process.env.NODE_ENV !== 'test') {
 
   process.on('SIGTERM', async () => {
     stopSimulator();
+    commentary.stop();
     closeAllWebSockets();
     await new Promise((resolve) => server.close(resolve));
     await pool.end();
