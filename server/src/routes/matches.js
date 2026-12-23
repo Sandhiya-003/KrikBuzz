@@ -11,7 +11,7 @@ async function matchExists(id) {
   return rows.length > 0;
 }
 
-async function getCurrentCycleBalls(matchId) {
+export async function getCurrentCycleBalls(matchId) {
   const { rows } = await query(
     `SELECT * FROM balls
      WHERE match_id = $1
