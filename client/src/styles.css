@@ -653,3 +653,64 @@ button {
   align-items: center;
   justify-content: space-between;
 }
+
+/* Ask */
+.ask-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ask-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ask-chip {
+  font-size: 0.82rem;
+  padding: 6px 10px;
+  border-radius: 999px;
+}
+.ask-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ask-item {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.ask-refusal {
+  background: var(--surface-alt);
+}
+.ask-q {
+  margin: 0 0 4px;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.ask-a {
+  margin: 0 0 6px;
+  font-size: 0.94rem;
+}
+.ask-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.ask-form {
+  display: flex;
+  gap: 8px;
+}
+.ask-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}

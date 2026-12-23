@@ -12,6 +12,11 @@ Real-time cricket match centre built with Node.js (ESM, Express 4, `ws`, `pg`), 
 - **Use Cases**:
   1. **Live Ball Commentary**: Generates one short broadcast line per delivery in batches of **20 balls** per request.
   2. **Chat Moderation**: Classifies fan chat messages for abuse/harassment/hate/scams in English, Hindi, Tamil, and Hinglish after the deterministic word-list and URL rules run.
+  3. **Ask the Match**: Classifies a fan's question into one fixed intent (plus optional `innings` and `player`) without ever seeing match data or generating numbers.
+- **Ask the Match Safeguards**:
+  - Match statistics are computed purely in code from the current cycle's recorded balls in Postgres, and answers are rendered from fixed templates.
+  - A grounding check (`assertGrounded`) verifies every number in the final answer exists in the computed facts; any mismatch or unsupported intent returns `"I cannot answer that from the match data."`.
+  - If Gemini is unavailable, slow, or over quota, a deterministic keyword router (`keywordRoute`) handles canonical questions. Rate-limited to `10 requests / 60s` per user.
 - **Caching & Non-Blocking Design**:
   - Commentary is cached by `(script position, delivery fingerprint)` in `commentary_cache` so each script position is generated at most once across loops and restarts.
   - The ball simulator never awaits Gemini; cached lines are attached synchronously, and uncached balls publish immediately with `commentary: null` and receive a late `commentary` message (with a 15s template safety net).

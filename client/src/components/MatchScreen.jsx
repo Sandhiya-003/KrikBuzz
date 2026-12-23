@@ -14,7 +14,8 @@ import BallFeed from './BallFeed.jsx';
 import PredictTab from './PredictTab.jsx';
 import LeaderboardTab from './LeaderboardTab.jsx';
 import ChatTab from './ChatTab.jsx';
-import TabBar, { TABS } from './TabBar.jsx';
+import AskTab from './AskTab.jsx';
+import TabBar from './TabBar.jsx';
 import { EmptyState, ErrorState, LoadingState } from './States.jsx';
 
 export default function MatchScreen() {
@@ -53,7 +54,6 @@ export default function MatchScreen() {
   const scoreboard = selectScoreboard(state);
   const currentOver = selectCurrentOverDeliveries(state);
   const feed = selectFeed(state);
-  const activeTabLabel = TABS.find((t) => t.id === activeTab)?.label;
 
   return (
     <div className="app-shell">
@@ -136,16 +136,7 @@ export default function MatchScreen() {
             />
           )}
 
-          {activeTab !== 'live' &&
-            activeTab !== 'predict' &&
-            activeTab !== 'leaderboard' &&
-            activeTab !== 'chat' && (
-            <div className="card state-box">
-              <p>
-                <strong>{activeTabLabel}</strong> — Coming soon
-              </p>
-            </div>
-          )}
+          {activeTab === 'ask' && <AskTab matchId="demo" />}
         </div>
       </main>
     </div>
