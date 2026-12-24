@@ -136,7 +136,8 @@ node scripts/verify-live.js http://localhost:4000 50 60
 ## Accessibility & Known Limitations
 
 - Landmarks (`header`, `nav`, `main`), skip link, single `<h1>`, `lang="en"`, per-tab `document.title`, `>= 44px` touch targets, arrow-key tab bar and prediction radiogroup, polite `aria-live` regions, `prefers-reduced-motion`, and dark mode.
-- Manual screen-reader pass (NVDA/VoiceOver) has not been run yet.
+- **Note**: Manual screen-reader pass (NVDA/VoiceOver) has not been run yet.
+- **Local Player Photos**: Optional licensed square `.webp` portraits (`256x256+`) can be placed in `client/public/players/<slug>.webp` (see `client/public/players/README.md`). Missing photos fall back to local initials avatars with no remote requests.
 - **Known limitations:** In-memory rate limits (`chat`, `ask`, `auth`) are per instance; the WebSocket hub is in-process (single instance); the demo match is a deterministic looping script, not a live feed; chat messages are not replayed over WS (refetched via `GET /chat` on reconnect); JWT role claims remain valid until token expiry.
 - **Next steps:** Redis pub/sub for horizontal scaling, Redis-backed rate limiting, AI innings summaries (`G2`), `eslint-plugin-jsx-a11y`, and React Testing Library component tests.
 

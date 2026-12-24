@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { batRuns } from '../lib/scoreboard.js';
+import { battingState, recentOvers } from '../lib/broadcast.js';
 import { useMatchFeed } from '../lib/useMatchFeed.js';
 import {
   selectCurrentOverDeliveries,
@@ -9,7 +10,9 @@ import {
   selectScoreboard,
 } from '../lib/matchReducer.js';
 import ConnectionBadge from './ConnectionBadge.jsx';
-import Scoreboard from './Scoreboard.jsx';
+import Scorebug from './Scorebug.jsx';
+import EventStrap from './EventStrap.jsx';
+import NowPlayingPanel from './NowPlayingPanel.jsx';
 import OverChips from './OverChips.jsx';
 import BallFeed from './BallFeed.jsx';
 import PredictTab from './PredictTab.jsx';
@@ -66,6 +69,8 @@ export default function MatchScreen() {
   const scoreboard = selectScoreboard(state);
   const currentOver = selectCurrentOverDeliveries(state);
   const feed = selectFeed(state);
+  const bState = battingState(state.balls, teams);
+  const recentOversList = recentOvers(state.balls, bState.innings, 3);
   const userInitial = (user?.name || 'F').charAt(0).toUpperCase();
 
   let fours = 0;
@@ -164,7 +169,15 @@ export default function MatchScreen() {
             <ErrorState message={state.error} onRetry={retry} />
           )}
           {state.status === 'ready' && (
-            <Scoreboard scoreboard={scoreboard} teams={teams} />
+            <>
+              <Scorebug
+                scoreboard={scoreboard}
+                balls={state.balls}
+                teams={teams}
+                cycle={state.cycle}
+              />
+              <EventStrap balls={state.balls} />
+            </>
           )}
 
           <div className="desktop-only">
@@ -185,7 +198,11 @@ export default function MatchScreen() {
                         <EmptyState />
                       ) : (
                         <>
-                          <OverChips deliveries={currentOver} />
+                          <NowPlayingPanel balls={state.balls} teams={teams} />
+                          <OverChips
+                            deliveries={currentOver}
+                            recentOvers={recentOversList}
+                          />
                           <BallFeed
                             feed={feed}
                             commentaryBySeq={state.commentaryBySeq}
