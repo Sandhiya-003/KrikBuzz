@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth.jsx';
 import { batRuns } from '../lib/scoreboard.js';
 import { battingState, recentOvers } from '../lib/broadcast.js';
 import { useMatchFeed } from '../lib/useMatchFeed.js';
+import { usePredictionResults } from '../lib/usePredictionResults.js';
 import {
   selectCurrentOverDeliveries,
   selectFeed,
@@ -19,6 +20,7 @@ import PredictTab from './PredictTab.jsx';
 import LeaderboardTab from './LeaderboardTab.jsx';
 import ChatTab from './ChatTab.jsx';
 import AskTab from './AskTab.jsx';
+import CelebrationPopup from './CelebrationPopup.jsx';
 import TabBar, { TABS } from './TabBar.jsx';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import { EmptyState, ErrorState, LoadingState } from './States.jsx';
@@ -39,6 +41,14 @@ export default function MatchScreen() {
   const [teams, setTeams] = useState({ teamA: 'India', teamB: 'Australia' });
   const [announcement, setAnnouncement] = useState('');
   const [theme, setTheme] = useState('dark');
+
+  const { celebrationItems, dismissCelebration } = usePredictionResults({
+    matchId: 'demo',
+    userId: user?.id,
+    leaderboardTick,
+    connection,
+    onAnnounce: setAnnouncement,
+  });
 
   useEffect(() => {
     const label = TABS.find((t) => t.id === activeTab)?.label || 'Live';
@@ -107,6 +117,18 @@ export default function MatchScreen() {
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
+
+      {celebrationItems.length > 0 && (
+        <CelebrationPopup
+          items={celebrationItems}
+          matchId="demo"
+          onClose={dismissCelebration}
+          onSeeLeaderboard={() => {
+            dismissCelebration();
+            setActiveTab('leaderboard');
+          }}
+        />
+      )}
 
       <aside className="app-sidebar" aria-label="Primary navigation">
         <div className="auth-brand">

@@ -12,7 +12,7 @@ Real-time cricket match centre built with Node.js (ESM, Express 4, `ws`, `pg`), 
 | M2 | Always-live ball simulator & scoreboard | Done | Deterministic seeded script, gapless `seq`, advisory-locked inserts |
 | M3 | WebSocket live feed & replay-on-reconnect | Done | `/ws?matchId=&since=`, buffering, dedupe, reset, heartbeat |
 | M4 | Mobile-first React UI | Done | Responsive layout (`320px+`), two-column `>= 768px`, dark mode |
-| M5 | Over predictions & live leaderboard | Done | Atomic locking, 10/3/0 scoring, competition ranking |
+| M5 | Over predictions & live leaderboard | Done | Atomic locking, 10/3/0 scoring, competition ranking, exact-match celebration popup |
 | M6 | Realtime fan chat, rate limit & moderation | Done | `5/10s` per user, word list + URL rules + fail-open Gemini |
 | M7 | Contract tests, accessibility & hardening | Partial | Contract suite, `helmet`, auth limits, `ErrorBoundary` done; `eslint-plugin-jsx-a11y` and RTL component tests not added yet |
 | G1 | AI ball commentary (batched + cached) | Done | Batches of 20, `commentary_cache`, strict validator, template fallback |
