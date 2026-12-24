@@ -155,16 +155,26 @@ export function bowlNext(matchId = DEFAULT_MATCH_ID) {
   });
 }
 
-function scheduleNext() {
+function isBigEvent(msg) {
+  if (!msg) return false;
+  return Boolean(msg.wicket) || ((msg.runs === 4 || msg.runs === 6) && !msg.extra_type);
+}
+
+function scheduleNext(lastBall = null) {
   if (!running) return;
-  const interval = Number(process.env.BALL_INTERVAL_MS) || 2500;
+  const baseInterval = Number(process.env.BALL_INTERVAL_MS) || 7000;
+  const interval = isBigEvent(lastBall)
+    ? Math.max(baseInterval, Number(process.env.BIG_EVENT_INTERVAL_MS) || 10_000)
+    : baseInterval;
+
   timer = setTimeout(async () => {
+    let bowled = null;
     try {
-      await bowlNext(DEFAULT_MATCH_ID);
+      bowled = await bowlNext(DEFAULT_MATCH_ID);
     } catch (err) {
       console.error('Simulator tick error:', err);
     } finally {
-      scheduleNext();
+      scheduleNext(bowled);
     }
   }, interval);
 }

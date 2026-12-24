@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  batterCard,
   battingState,
+  currentBatters,
   matchResultText,
   recentOvers,
   requiredRate,
   topScorerSummary,
 } from '../lib/broadcast.js';
+import PlayerAvatar from './PlayerAvatar.jsx';
 
 export default function Scorebug({ scoreboard, balls, teams, cycle }) {
   const teamA = teams?.teamA || 'India';
@@ -23,6 +26,9 @@ export default function Scorebug({ scoreboard, balls, teams, cycle }) {
 
   const chase = requiredRate(balls);
   const result = bState.phase === 'finished' ? matchResultText(balls, teams) : '';
+
+  const { striker } = currentBatters(balls);
+  const strikerCard = striker ? batterCard(balls, bState.innings, striker, true) : null;
 
   const [flash, setFlash] = useState(false);
   const prevRunsRef = useRef(runs);
@@ -65,7 +71,6 @@ export default function Scorebug({ scoreboard, balls, teams, cycle }) {
 
   const ariaLabel = `${bState.battingTeam} batting, ${runs} for ${wickets}, ${overs} overs, run rate ${crr}`;
 
-  // Ticker built strictly from real computed data
   const top = topScorerSummary(balls);
   const lastOver = recentOvers(balls, bState.innings, 1)[0];
   const lastWkt = [...(balls || [])].reverse().find((b) => b.wicket);
@@ -129,6 +134,22 @@ export default function Scorebug({ scoreboard, balls, teams, cycle }) {
               </div>
             ) : (
               <div className="sb-crr">CRR {crr}</div>
+            )}
+
+            {strikerCard && (
+              <div className="sb-spotlight">
+                <PlayerAvatar
+                  name={strikerCard.name}
+                  team={bState.battingTeam}
+                  size={36}
+                />
+                <div className="sb-spotlight-text">
+                  <strong>{strikerCard.name}</strong>
+                  <span>
+                    {strikerCard.runs}* ({strikerCard.ballsFaced})
+                  </span>
+                </div>
+              </div>
             )}
           </div>
 

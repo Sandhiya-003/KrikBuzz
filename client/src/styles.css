@@ -1395,18 +1395,60 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 10px;
+  gap: 14px;
+  padding: 12px 18px;
+  border-radius: 12px;
   margin-bottom: 12px;
-  font-size: 0.94rem;
+  font-size: 0.96rem;
   color: #ffffff;
   font-weight: 700;
   letter-spacing: 0.03em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.strap-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.strap-text strong {
+  font-size: 1.05rem;
+  letter-spacing: 0.05em;
+}
+.strap-text span {
+  font-size: 0.88rem;
+  font-weight: 600;
+  opacity: 0.95;
 }
 .strap-wicket { background: linear-gradient(90deg, #991b1b, #dc2626); }
 .strap-four { background: linear-gradient(90deg, #1e40af, #2563eb); }
 .strap-six { background: linear-gradient(90deg, #6d28d9, #9333ea); }
+.strap-change { background: linear-gradient(90deg, #0f766e, #0284c7); }
+
+/* Striker portrait spotlight inside Scorebug */
+.sb-spotlight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+.sb-spotlight-text {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+.sb-spotlight-text strong {
+  color: #f8fafc;
+}
+.sb-spotlight-text span {
+  color: #93c5fd;
+  font-weight: 700;
+}
 
 /* Now Batting / Bowling */
 .np-grid {

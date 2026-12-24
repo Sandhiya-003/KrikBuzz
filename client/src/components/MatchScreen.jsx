@@ -176,7 +176,7 @@ export default function MatchScreen() {
                 teams={teams}
                 cycle={state.cycle}
               />
-              <EventStrap balls={state.balls} />
+              <EventStrap balls={state.balls} teams={teams} />
             </>
           )}
 
