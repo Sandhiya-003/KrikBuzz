@@ -14,10 +14,11 @@ import {
 import { isLegal } from '../lib/scoreboard.js';
 
 function PortraitCard({ name, team, badge, badgeTone, statsLine, subLine }) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedSlug, setFailedSlug] = useState(null);
   const isAus = String(team).toLowerCase().includes('aus');
   const slug = playerSlug(name);
   const initials = playerInitials(name);
+  const imgFailed = failedSlug === slug;
 
   return (
     <div className="stitch-portrait-col">
@@ -29,13 +30,13 @@ function PortraitCard({ name, team, badge, badgeTone, statsLine, subLine }) {
         )}
         {!imgFailed && name ? (
           <img
-            src={`/players/${slug}.webp`}
-            alt=""
+            src={`/players/${slug}.jpg`}
+            alt={name}
             width={160}
             height={190}
-            loading="lazy"
+            loading="eager"
             className="stitch-portrait-img"
-            onError={() => setImgFailed(true)}
+            onError={() => setFailedSlug(slug)}
           />
         ) : (
           <div className="stitch-portrait-fallback" aria-hidden="true">

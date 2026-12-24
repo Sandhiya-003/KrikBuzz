@@ -46,9 +46,9 @@ const isLegal = (b) => b.extra_type !== 'wide' && b.extra_type !== 'noball';
 
 // 1. Sign up 3 fresh fans
 const [fan1, fan2, fan3] = await Promise.all([
-  signupFan('PredFanA'),
-  signupFan('PredFanB'),
-  signupFan('PredFanC'),
+  signupFan('Arjun Mehta'),
+  signupFan('Priya Sharma'),
+  signupFan('Rohan Iyer'),
 ]);
 
 // 2. Read open target

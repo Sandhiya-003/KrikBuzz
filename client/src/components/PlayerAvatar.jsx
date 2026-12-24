@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { playerInitials, playerSlug } from '../lib/broadcast.js';
 
 export default function PlayerAvatar({ name, team = 'India', size = 44, decorative = true }) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedSlug, setFailedSlug] = useState(null);
   const isAus = String(team).toLowerCase().includes('aus');
   const slug = playerSlug(name);
   const initials = playerInitials(name);
   const teamCode = isAus ? 'AUS' : 'IND';
+  const imgFailed = failedSlug === slug;
 
   return (
     <span
@@ -16,13 +17,13 @@ export default function PlayerAvatar({ name, team = 'India', size = 44, decorati
     >
       {!imgFailed && name ? (
         <img
-          src={`/players/${slug}.webp`}
+          src={`/players/${slug}.jpg`}
           alt={decorative ? '' : name}
           width={size}
           height={size}
           loading="lazy"
           className="player-avatar-img"
-          onError={() => setImgFailed(true)}
+          onError={() => setFailedSlug(slug)}
         />
       ) : (
         <>
