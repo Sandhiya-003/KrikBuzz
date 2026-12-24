@@ -12,6 +12,8 @@ const {
   classify,
   isCacheableResponse,
   trimCacheEntries,
+  parsePushPayload,
+  chooseClickAction,
 } = mod.exports;
 
 const ORIGIN = 'http://localhost:4000';
@@ -88,5 +90,31 @@ describe('sw cache helpers', () => {
     expect(store.length).toBe(30);
     expect(store[0]).toBe('url-5');
     expect(store[29]).toBe('url-34');
+  });
+});
+
+describe('sw push helpers', () => {
+  it('parses valid push payloads and falls back safely on malformed input', () => {
+    const valid = parsePushPayload(JSON.stringify({
+      title: 'WICKET!',
+      body: 'Virat Kohli out, bowler Starc · 2.4',
+      tag: 'wicket-demo-10',
+      url: '/',
+      matchId: 'demo',
+      seq: 10,
+    }));
+    expect(valid.title).toBe('WICKET!');
+    expect(valid.seq).toBe(10);
+
+    const bad = parsePushPayload('{not json');
+    expect(bad.title).toBe('Wicket!');
+    expect(bad.url).toBe('/');
+  });
+
+  it('chooses focus for existing same-origin client and open otherwise', () => {
+    const focused = chooseClickAction([{ url: `${ORIGIN}/live` }], ORIGIN, '/');
+    expect(focused.action).toBe('focus');
+    const opened = chooseClickAction([{ url: 'https://other.example/' }], ORIGIN, '/');
+    expect(opened.action).toBe('open');
   });
 });

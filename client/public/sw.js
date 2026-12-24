@@ -1,6 +1,6 @@
 // Krikbuzz Live Service Worker (handwritten, no Workbox)
 // Bump VERSION on each release to rotate caches and trigger update prompt.
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const SHELL_CACHE = `kb-shell-${VERSION}`;
 const DATA_CACHE = `kb-data-${VERSION}`;
 const MAX_DATA_ENTRIES = 30;
@@ -13,6 +13,7 @@ const PRECACHE_URLS = [
   '/icons/icon-512.png',
   '/icons/icon-512-maskable.png',
   '/icons/apple-touch-icon.png',
+  '/icons/badge-72.png',
 ];
 
 const PUBLIC_DATA_RE =
@@ -89,7 +90,79 @@ async function addFromCacheHeader(cachedResponse) {
   });
 }
 
+function parsePushPayload(rawText) {
+  const fallback = {
+    title: 'Wicket!',
+    body: 'A wicket just fell in the match.',
+    tag: 'wicket-alert',
+    url: '/',
+    matchId: 'demo',
+    seq: null,
+  };
+  if (!rawText) return fallback;
+  try {
+    const data = JSON.parse(rawText);
+    if (!data || typeof data !== 'object') return fallback;
+    return {
+      title: typeof data.title === 'string' && data.title ? data.title : fallback.title,
+      body: typeof data.body === 'string' && data.body ? data.body : fallback.body,
+      tag: typeof data.tag === 'string' && data.tag ? data.tag : fallback.tag,
+      url: typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/',
+      matchId: typeof data.matchId === 'string' ? data.matchId : 'demo',
+      seq: typeof data.seq === 'number' ? data.seq : null,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function chooseClickAction(clients, origin, targetUrl = '/') {
+  const match = (clients || []).find((c) => {
+    try {
+      return new URL(c.url).origin === origin;
+    } catch {
+      return false;
+    }
+  });
+  if (match) return { action: 'focus', client: match, url: targetUrl };
+  return { action: 'open', url: targetUrl };
+}
+
 if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') {
+  self.addEventListener('push', (event) => {
+    let text = '';
+    try {
+      text = event.data ? event.data.text() : '';
+    } catch {
+      text = '';
+    }
+    const payload = parsePushPayload(text);
+    event.waitUntil(
+      self.registration.showNotification(payload.title, {
+        body: payload.body,
+        tag: payload.tag,
+        renotify: false,
+        icon: '/icons/icon-192.png',
+        badge: '/icons/badge-72.png',
+        data: { url: payload.url, matchId: payload.matchId, seq: payload.seq },
+      })
+    );
+  });
+
+  self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const targetUrl = event.notification.data?.url || '/';
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+        const decision = chooseClickAction(windowClients, self.location.origin, targetUrl);
+        if (decision.action === 'focus' && decision.client) {
+          decision.client.focus?.();
+          return decision.client.navigate?.(decision.url);
+        }
+        return self.clients.openWindow(decision.url);
+      })
+    );
+  });
   self.addEventListener('install', (event) => {
     event.waitUntil(
       caches.open(SHELL_CACHE).then((cache) => cache.addAll(PRECACHE_URLS))
@@ -213,5 +286,7 @@ if (typeof module !== 'undefined') {
     classify,
     isCacheableResponse,
     trimCacheEntries,
+    parsePushPayload,
+    chooseClickAction,
   };
 }
