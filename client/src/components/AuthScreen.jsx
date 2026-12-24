@@ -76,60 +76,13 @@ export default function AuthScreen() {
   return (
     <main className="stitch-auth" id="main-content">
       <aside className="stitch-auth-left">
-        {/* Decorative cricket stadium & pitch backdrop */}
-        <svg
-          className="stitch-auth-bg-art"
-          viewBox="0 0 800 900"
-          fill="none"
-          preserveAspectRatio="xMidYMid slice"
+        <img
+          src="/auth-stadium.jpg"
+          alt=""
+          className="stitch-auth-bg-img"
           aria-hidden="true"
-        >
-          {/* Floodlight radial glow */}
-          <radialGradient id="kb-glow-l" cx="0.18" cy="0.12" r="0.45">
-            <stop offset="0%" stopColor="#F2B632" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#0E5A3A" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="kb-glow-r" cx="0.88" cy="0.22" r="0.4">
-            <stop offset="0%" stopColor="#75BA92" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#0E5A3A" stopOpacity="0" />
-          </radialGradient>
-          <rect width="800" height="900" fill="url(#kb-glow-l)" />
-          <rect width="800" height="900" fill="url(#kb-glow-r)" />
-
-          {/* Stadium oval boundary rings */}
-          <ellipse cx="640" cy="700" rx="440" ry="340" stroke="#F4EDE0" strokeOpacity="0.1" strokeWidth="2" />
-          <ellipse cx="640" cy="700" rx="340" ry="260" stroke="#F4EDE0" strokeOpacity="0.08" strokeWidth="2" strokeDasharray="10 10" />
-          <ellipse cx="640" cy="700" rx="220" ry="165" stroke="#F2B632" strokeOpacity="0.14" strokeWidth="2" />
-
-          {/* Cricket pitch strip */}
-          <g transform="translate(565 560) rotate(-24)">
-            <rect x="0" y="0" width="96" height="270" rx="6" fill="#F4EDE0" fillOpacity="0.08" stroke="#F4EDE0" strokeOpacity="0.2" strokeWidth="2" />
-            <line x1="12" y1="34" x2="84" y2="34" stroke="#F4EDE0" strokeOpacity="0.3" strokeWidth="2" />
-            <line x1="12" y1="236" x2="84" y2="236" stroke="#F4EDE0" strokeOpacity="0.3" strokeWidth="2" />
-            {/* Stumps */}
-            <g stroke="#F2B632" strokeOpacity="0.45" strokeWidth="3" strokeLinecap="round">
-              <line x1="38" y1="20" x2="38" y2="34" />
-              <line x1="48" y1="20" x2="48" y2="34" />
-              <line x1="58" y1="20" x2="58" y2="34" />
-              <line x1="38" y1="236" x2="38" y2="250" />
-              <line x1="48" y1="236" x2="48" y2="250" />
-              <line x1="58" y1="236" x2="58" y2="250" />
-            </g>
-          </g>
-
-          {/* Giant subtle cricket ball with stitched seam */}
-          <g transform="translate(650 165)">
-            <circle cx="0" cy="0" r="145" fill="#E8452C" fillOpacity="0.12" stroke="#F4EDE0" strokeOpacity="0.16" strokeWidth="2" />
-            <path d="M-92 -110 Q 10 -10 92 110" stroke="#F4EDE0" strokeOpacity="0.3" strokeWidth="3" strokeDasharray="8 8" />
-            <path d="M-76 -122 Q 26 -22 108 98" stroke="#F4EDE0" strokeOpacity="0.22" strokeWidth="2" strokeDasharray="6 8" />
-          </g>
-
-          {/* Bat silhouette crossing top right */}
-          <g transform="translate(475 180) rotate(36)" opacity="0.12">
-            <rect x="0" y="0" width="52" height="190" rx="10" fill="#F4EDE0" />
-            <rect x="19" y="-76" width="14" height="80" rx="6" fill="#F4EDE0" />
-          </g>
-        </svg>
+        />
+        <div className="stitch-auth-scrim" aria-hidden="true" />
 
         <div className="stitch-auth-left-top">
           <BrandLogo dark size={40} />
