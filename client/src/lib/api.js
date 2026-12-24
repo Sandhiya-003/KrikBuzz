@@ -35,9 +35,13 @@ export async function apiFetch(path, options = {}) {
     }
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.status = res.status;
+    if (typeof data.code === 'string') err.code = data.code;
     if (typeof data.retryAfterMs === 'number') {
       err.retryAfterMs = data.retryAfterMs;
     }
+    if (typeof data.strikes === 'number') err.strikes = data.strikes;
+    if (typeof data.remainingChances === 'number') err.remainingChances = data.remainingChances;
+    if (typeof data.blocked === 'boolean') err.blocked = data.blocked;
     throw err;
   }
   return data;

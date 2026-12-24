@@ -4,6 +4,9 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   name          TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'fan' CHECK (role IN ('fan','admin')),
+  abuse_strikes INTEGER NOT NULL DEFAULT 0,
+  blocked       BOOLEAN NOT NULL DEFAULT false,
+  blocked_at    TIMESTAMPTZ,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

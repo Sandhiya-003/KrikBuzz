@@ -19,6 +19,8 @@ export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHisto
   const [sendError, setSendError] = useState('');
   const [canRetrySend, setCanRetrySend] = useState(false);
   const [cooldownSec, setCooldownSec] = useState(0);
+  const [strikes, setStrikes] = useState(user?.abuseStrikes || 0);
+  const [accountBlocked, setAccountBlocked] = useState(Boolean(user?.blocked));
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showNewBtn, setShowNewBtn] = useState(false);
 
@@ -70,7 +72,7 @@ export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHisto
   }, [chatState.messages.length]);
 
   async function submitMessage() {
-    if (!text.trim() || sending || cooldownSec > 0) return;
+    if (!text.trim() || sending || cooldownSec > 0 || accountBlocked) return;
     setSending(true);
     setSendError('');
     setCanRetrySend(false);
@@ -86,8 +88,17 @@ export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHisto
       setText('');
       atBottomRef.current = true;
     } catch (err) {
-      if (err.status === 422) {
-        setSendError('That message was blocked by chat moderation.');
+      if (err.status === 403 && (err.code === 'account_blocked' || err.blocked)) {
+        setAccountBlocked(true);
+        if (typeof err.strikes === 'number') setStrikes(err.strikes);
+        setText('');
+        setSendError(
+          err.message ||
+            'Your account has been blocked for repeated abusive language.'
+        );
+      } else if (err.status === 422) {
+        if (typeof err.strikes === 'number') setStrikes(err.strikes);
+        setSendError(err.message || 'That message was blocked by chat moderation.');
       } else if (err.status === 429) {
         const secs = Math.max(1, Math.ceil((err.retryAfterMs || 5000) / 1000));
         setCooldownSec(secs);
@@ -162,14 +173,19 @@ export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHisto
         </div>
       )}
 
-      {(sendError || cooldownSec > 0) && (
+      {(sendError || cooldownSec > 0 || accountBlocked || strikes > 0) && (
         <div className="alert-error chat-alert" role="alert">
           <span>
-            {cooldownSec > 0
+            {accountBlocked
+              ? sendError || 'Your account has been blocked for repeated abusive language.'
+              : cooldownSec > 0
               ? `You're sending messages too fast. Try again in ${cooldownSec} s.`
-              : sendError}
+              : sendError ||
+                `Abuse warning ${strikes}/3 — ${Math.max(0, 3 - strikes)} ${
+                  3 - strikes === 1 ? 'chance' : 'chances'
+                } left before account block.`}
           </span>
-          {canRetrySend && (
+          {canRetrySend && !accountBlocked && (
             <button
               type="button"
               className="btn"
@@ -197,7 +213,12 @@ export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHisto
           className="chat-textarea"
           rows={2}
           maxLength={280}
-          placeholder="Say something about the match…"
+          disabled={accountBlocked}
+          placeholder={
+            accountBlocked
+              ? 'Your account is blocked from chatting.'
+              : 'Say something about the match…'
+          }
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -208,14 +229,14 @@ export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHisto
             style={{ fontSize: '0.8rem' }}
             aria-live={nearLimit ? 'polite' : 'off'}
           >
-            {text.length}/280
+            {accountBlocked ? 'Account blocked' : `${text.length}/280`}
           </span>
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={sending || !text.trim() || cooldownSec > 0}
+            disabled={accountBlocked || sending || !text.trim() || cooldownSec > 0}
           >
-            {sending ? 'Sending…' : 'Send'}
+            {accountBlocked ? 'Blocked' : sending ? 'Sending…' : 'Send'}
           </button>
         </div>
       </form>

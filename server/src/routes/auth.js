@@ -25,7 +25,14 @@ function limitAuthByIp(req, res, next) {
   next();
 }
 
-const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role });
+const publicUser = (u) => ({
+  id: u.id,
+  email: u.email,
+  name: u.name,
+  role: u.role,
+  abuseStrikes: u.abuse_strikes ?? 0,
+  blocked: Boolean(u.blocked),
+});
 
 router.post('/signup', limitAuthByIp, async (req, res) => {
   const { email, password, name } = req.body || {};
@@ -65,6 +72,15 @@ router.post('/login', limitAuthByIp, async (req, res) => {
     const user = rows[0];
     const ok = user && (await bcrypt.compare(password, user.password_hash));
     if (!ok) return res.status(401).json({ error: 'Invalid email or password' });
+    if (user.blocked) {
+      return res.status(403).json({
+        code: 'account_blocked',
+        error: 'Your account has been blocked for repeated abusive language.',
+        blocked: true,
+        strikes: user.abuse_strikes ?? 4,
+        remainingChances: 0,
+      });
+    }
     res.json({ token: signToken(user), user: publicUser(user) });
   } catch (err) {
     console.error(err);
@@ -73,9 +89,12 @@ router.post('/login', limitAuthByIp, async (req, res) => {
 });
 
 router.get('/me', requireAuth, async (req, res) => {
-  const { rows } = await query('SELECT id, email, name, role FROM users WHERE id = $1', [req.user.id]);
+  const { rows } = await query(
+    'SELECT id, email, name, role, abuse_strikes, blocked FROM users WHERE id = $1',
+    [req.user.id]
+  );
   if (!rows[0]) return res.status(401).json({ error: 'User no longer exists' });
-  res.json({ user: rows[0] });
+  res.json({ user: publicUser(rows[0]) });
 });
 
 export default router;

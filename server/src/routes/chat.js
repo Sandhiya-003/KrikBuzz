@@ -14,9 +14,29 @@ async function matchExists(id) {
   return rows.length > 0;
 }
 
+const MAX_ABUSE_WARNINGS = 3;
+
 router.post('/:id/chat', requireAuth, async (req, res) => {
   const matchId = req.params.id;
   try {
+    const { rows: userRows } = await query(
+      'SELECT blocked, abuse_strikes, role FROM users WHERE id = $1',
+      [req.user.id]
+    );
+    const sender = userRows[0];
+    if (!sender) {
+      return res.status(401).json({ error: 'User no longer exists' });
+    }
+    if (sender.blocked) {
+      return res.status(403).json({
+        code: 'account_blocked',
+        error: 'Your account has been blocked for repeated abusive language.',
+        blocked: true,
+        strikes: sender.abuse_strikes,
+        remainingChances: 0,
+      });
+    }
+
     if (!(await matchExists(matchId))) {
       return res.status(404).json({ error: 'Match not found' });
     }
@@ -38,14 +58,58 @@ router.post('/:id/chat', requireAuth, async (req, res) => {
 
     const mod = await moderate(valid.text);
     if (!mod.allowed) {
+      const { rows: strikeRows } = await query(
+        `UPDATE users
+         SET abuse_strikes = abuse_strikes + 1,
+             blocked = CASE
+               WHEN abuse_strikes + 1 > $2 AND role <> 'admin' THEN true
+               ELSE blocked
+             END,
+             blocked_at = CASE
+               WHEN abuse_strikes + 1 > $2 AND role <> 'admin' AND blocked_at IS NULL THEN now()
+               ELSE blocked_at
+             END
+         WHERE id = $1
+         RETURNING abuse_strikes, blocked`,
+        [req.user.id, MAX_ABUSE_WARNINGS]
+      );
+      const updated = strikeRows[0] || { abuse_strikes: 1, blocked: false };
+      const strikes = updated.abuse_strikes;
+      const blocked = Boolean(updated.blocked);
+      const remainingChances = Math.max(0, MAX_ABUSE_WARNINGS - strikes);
+
       console.warn('Chat message blocked:', {
         userId: req.user.id,
         matchId,
         source: mod.source,
+        strikes,
+        blocked,
       });
+
+      if (blocked) {
+        return res.status(403).json({
+          code: 'account_blocked',
+          error:
+            'Your account has been blocked because you used abusive language more than 3 times.',
+          strikes,
+          remainingChances: 0,
+          blocked: true,
+        });
+      }
+
+      const chanceText =
+        strikes < MAX_ABUSE_WARNINGS
+          ? `Warning ${strikes} of ${MAX_ABUSE_WARNINGS}. You have ${remainingChances} ${
+              remainingChances === 1 ? 'chance' : 'chances'
+            } remaining before your account is blocked.`
+          : `Final warning (${strikes} of ${MAX_ABUSE_WARNINGS}). One more abusive message will block your account.`;
+
       return res.status(422).json({
         code: 'moderation_blocked',
-        error: 'That message was blocked by chat moderation.',
+        error: `That message was blocked by chat moderation. ${chanceText}`,
+        strikes,
+        remainingChances,
+        blocked: false,
       });
     }
 

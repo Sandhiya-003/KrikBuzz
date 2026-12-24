@@ -35,6 +35,13 @@ export async function migrate() {
   await pool.query(sql);
 
   await pool.query(
+    `ALTER TABLE users
+       ADD COLUMN IF NOT EXISTS abuse_strikes INTEGER NOT NULL DEFAULT 0,
+       ADD COLUMN IF NOT EXISTS blocked BOOLEAN NOT NULL DEFAULT false,
+       ADD COLUMN IF NOT EXISTS blocked_at TIMESTAMPTZ`
+  );
+
+  await pool.query(
     `INSERT INTO matches (id, team_a, team_b, status)
      VALUES ('demo', 'India', 'Australia', 'live')
      ON CONFLICT (id) DO NOTHING`
