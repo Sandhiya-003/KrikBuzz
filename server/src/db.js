@@ -10,10 +10,18 @@ export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.DATABASE_URL?.includes('localhost') ? false : { rejectUnauthorized: false },
   max: 10,
+  idleTimeoutMillis: 30_000,
+  keepAlive: true,
 });
 
 pool.on('error', (err) => {
   console.error('Idle Postgres client error:', err.message);
+});
+
+pool.on('connect', (client) => {
+  client.on('error', (err) => {
+    console.error('Postgres client error:', err.message);
+  });
 });
 
 export const query = (text, params) => pool.query(text, params);
