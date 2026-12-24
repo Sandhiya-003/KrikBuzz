@@ -66,31 +66,37 @@ export function createAskHandler({
       });
     }
 
-    let raw = null;
+    // Fast path: answer recognized match questions instantly via keyword router,
+    // running loadBalls in parallel with Gemini only when needed.
+    const kwRaw = routeKeyword(valid.text);
+    let raw = kwRaw;
     let classifier = 'keyword';
-    try {
-      raw = await classifyGemini(valid.text);
-      if (raw !== null) classifier = 'gemini';
-    } catch {
-      raw = null;
-    }
-
-    if (raw === null) {
-      raw = routeKeyword(valid.text);
-      classifier = 'keyword';
-    }
-
-    const classification = normalizeClassification(raw);
-
     let balls;
+
     try {
-      balls = await loadBalls(matchId);
+      if (kwRaw && kwRaw.intent && kwRaw.intent !== 'unsupported') {
+        balls = await loadBalls(matchId);
+      } else {
+        const [gemResult, loadedBalls] = await Promise.all([
+          Promise.resolve()
+            .then(() => classifyGemini(valid.text))
+            .catch(() => null),
+          loadBalls(matchId),
+        ]);
+        balls = loadedBalls;
+        if (gemResult !== null) {
+          raw = gemResult;
+          classifier = 'gemini';
+        }
+      }
     } catch {
       return res.status(503).json({
         code: 'unavailable',
         error: 'Match data is temporarily unavailable.',
       });
     }
+
+    const classification = normalizeClassification(raw);
 
     let answer = REFUSAL;
     let finalIntent = classification.intent;

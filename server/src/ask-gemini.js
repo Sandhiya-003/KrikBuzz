@@ -15,7 +15,7 @@ export async function classifyQuestion(
     fetchImpl = fetch,
     apiKey = process.env.GEMINI_API_KEY,
     model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
-    timeoutMs = 3000,
+    timeoutMs = 1200,
   } = {}
 ) {
   if (!apiKey) return null;
