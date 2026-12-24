@@ -11,6 +11,8 @@ import matchesRouter from './routes/matches.js';
 import predictionsRouter from './routes/predictions.js';
 import chatRouter from './routes/chat.js';
 import askRouter from './routes/ask.js';
+import pushRouter from './routes/push.js';
+import { startPushListener, stopPushListener } from './push.js';
 import { catchUpScoring } from './predictions-scoring.js';
 import commentary from './commentary.js';
 import { buildScript } from './simulator-script.js';
@@ -103,6 +105,7 @@ app.use('/api/matches', matchesRouter);
 app.use('/api/matches', predictionsRouter);
 app.use('/api/matches', chatRouter);
 app.use('/api/matches', askRouter);
+app.use('/api/push', pushRouter);
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
@@ -159,6 +162,7 @@ if (process.env.NODE_ENV !== 'test' && process.env.CONTRACT_IN_PROCESS !== 'true
   await commentary.init({ script: buildScript(42), matchId: 'demo' });
   server.listen(PORT, () => {
     console.log(`Krikbuzz server on :${PORT} (startup ${Date.now() - BOOT_START_MS}ms)`);
+    startPushListener('demo');
     if (process.env.SIM_AUTOSTART !== 'false') {
       startSimulator();
     }
@@ -166,6 +170,7 @@ if (process.env.NODE_ENV !== 'test' && process.env.CONTRACT_IN_PROCESS !== 'true
 
   process.on('SIGTERM', async () => {
     stopSimulator();
+    stopPushListener();
     commentary.stop();
     closeAllWebSockets();
     await new Promise((resolve) => server.close(resolve));
