@@ -21,6 +21,7 @@ import LeaderboardTab from './LeaderboardTab.jsx';
 import ChatTab from './ChatTab.jsx';
 import AskTab from './AskTab.jsx';
 import CelebrationPopup from './CelebrationPopup.jsx';
+import BrandLogo from './BrandLogo.jsx';
 import TabBar, { TABS } from './TabBar.jsx';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import { EmptyState, ErrorState, LoadingState } from './States.jsx';
@@ -40,7 +41,7 @@ export default function MatchScreen() {
   const [activeTab, setActiveTab] = useState('live');
   const [teams, setTeams] = useState({ teamA: 'India', teamB: 'Australia' });
   const [announcement, setAnnouncement] = useState('');
-  const [theme, setTheme] = useState('dark');
+  const [theme, setTheme] = useState('light');
 
   const { celebrationItems, dismissCelebration } = usePredictionResults({
     matchId: 'demo',
@@ -131,18 +132,13 @@ export default function MatchScreen() {
       )}
 
       <aside className="app-sidebar" aria-label="Primary navigation">
-        <div className="auth-brand">
-          <span className="brand-mark" aria-hidden="true">K</span>
-          <span className="brand-title">
-            Krikbuzz <span className="brand-live-pill">Live</span>
-          </span>
-        </div>
+        <BrandLogo dark={theme === 'dark'} size={38} />
 
         <TabBar activeTab={activeTab} onChange={setActiveTab} variant="sidebar" />
 
         <div className="sidebar-promo">
-          <strong>Live Cricket. Together.</strong>
-          <span className="muted-text">Real-time. Always.</span>
+          <strong>MATCH-DAY EDITION</strong>
+          <span className="muted-text">Real-time. Grounded.</span>
         </div>
 
         <button
@@ -150,14 +146,14 @@ export default function MatchScreen() {
           className="btn theme-toggle"
           onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         >
-          {theme === 'dark' ? '☀ Switch to Light' : '☾ Switch to Dark'}
+          {theme === 'dark' ? 'Newsprint Light' : 'Floodlight Dark'}
         </button>
       </aside>
 
       <div className="app-body">
         <header className="app-header">
-          <h1 className="brand-title mobile-only">
-            Krikbuzz <span className="brand-live-pill">Live</span>
+          <h1 className="mobile-only" style={{ margin: 0 }}>
+            <BrandLogo dark={theme === 'dark'} size={32} />
           </h1>
           <div className="header-search" aria-hidden="true">
             <span>IND vs AUS · Live Demo Match</span>

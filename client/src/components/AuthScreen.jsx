@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../lib/auth.jsx';
+import BrandLogo from './BrandLogo.jsx';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -62,37 +63,26 @@ export default function AuthScreen() {
     <main className="auth-wrap" id="main-content">
       <div className="auth-shell">
         <aside className="auth-hero" aria-hidden="true">
-          <div className="auth-hero-lights" />
           <div>
-            <div className="auth-brand">
-              <span className="brand-mark">K</span>
-              <span className="brand-title">
-                Krikbuzz <span className="brand-live-pill">Live</span>
-              </span>
-            </div>
-            <h2 className="auth-hero-title">Live Cricket. Together.</h2>
+            <BrandLogo dark size={48} />
+            <h2 className="auth-hero-title">Night match meets match-day programme.</h2>
             <p className="auth-hero-sub">
               Ball-by-ball updates, next-over predictions, moderated fan chat, and grounded match Q&amp;A in real time.
             </p>
             <ul className="auth-features">
-              <li>⚡ Sub-second WebSocket scoreboard &amp; replay</li>
-              <li>🎯 Over-by-over predictions &amp; live leaderboard</li>
-              <li>💬 Moderated fan chat with rate protection</li>
-              <li>✨ Grounded AI commentary &amp; Ask the Match</li>
+              <li>Live WebSocket scoreboard &amp; replay</li>
+              <li>Over-by-over predictions &amp; live leaderboard</li>
+              <li>Moderated fan chat with rate protection</li>
+              <li>Grounded AI commentary &amp; Ask the Match</li>
             </ul>
           </div>
-          <p className="muted-text" style={{ fontSize: '0.82rem' }}>
-            Real-time. Always.
-          </p>
+          <span className="sticker-tag">MATCH-DAY PROGRAMME · v1.0</span>
         </aside>
 
         <section className="auth-card" aria-labelledby="auth-heading">
-          <div className="auth-brand">
-            <span className="brand-mark" aria-hidden="true">K</span>
-            <h1 id="auth-heading" className="brand-title">
-              Krikbuzz <span className="brand-live-pill">Live</span>
-            </h1>
-          </div>
+          <h1 id="auth-heading" className="auth-heading-logo">
+            <BrandLogo size={42} />
+          </h1>
           <p className="muted-text" style={{ fontSize: '0.88rem' }}>
             {isSignup ? 'Create your fan account to join the match.' : 'Sign in to join the live match centre.'}
           </p>

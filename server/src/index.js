@@ -48,8 +48,9 @@ app.use(
       directives: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
-        // 'unsafe-inline' allows React inline style attributes (e.g. width: 100%)
-        styleSrc: ["'self'", "'unsafe-inline'"],
+        // 'unsafe-inline' allows React inline style attributes; Google Fonts for typography
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com'],
         imgSrc: ["'self'", 'data:'],
         connectSrc: ["'self'", 'ws:', 'wss:'],
       },
