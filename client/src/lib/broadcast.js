@@ -3,16 +3,49 @@ import { batRuns, computeScoreboard, formatOvers, isLegal } from './scoreboard.j
 // keep in sync with server/src/simulator-script.js
 export const OVERS_PER_INNINGS = 5;
 
+export const PLAYER_PHOTO_SLUGS = new Set([
+  'adam-zampa',
+  'arshdeep-singh',
+  'axar-patel',
+  'glenn-maxwell',
+  'hardik-pandya',
+  'jasprit-bumrah',
+  'josh-hazlewood',
+  'josh-inglis',
+  'kuldeep-yadav',
+  'marcus-stoinis',
+  'matthew-wade',
+  'mitchell-marsh',
+  'mitchell-starc',
+  'pat-cummins',
+  'ravindra-jadeja',
+  'rishabh-pant',
+  'rohit-sharma',
+  'suryakumar-yadav',
+  'travis-head',
+  'virat-kohli',
+  'yashasvi-jaiswal',
+]);
+
 export function playerSlug(name) {
-  return String(name || '')
+  if (typeof name !== 'string') return '';
+  return name
     .toLowerCase()
     .replace(/[^a-z]+/g, '-')
-    .replace(/^-|-$/g, '');
+    .replace(/^-+|-+$/g, '');
+}
+
+export function playerPhotoUrl(name) {
+  const slug = playerSlug(name);
+  if (!slug || !PLAYER_PHOTO_SLUGS.has(slug)) return null;
+  return `/players/${slug}.jpg`;
 }
 
 export function playerInitials(name) {
-  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
+  const slug = playerSlug(name);
+  if (!slug) return '';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }

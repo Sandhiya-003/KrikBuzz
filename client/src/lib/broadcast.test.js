@@ -9,6 +9,7 @@ import {
   requiredRate,
   matchResultText,
   playerSlug,
+  playerPhotoUrl,
   playerInitials,
   recentOvers,
 } from './broadcast.js';
@@ -129,5 +130,54 @@ describe('broadcast helpers', () => {
 
     expect(playerSlug('Virat Kohli')).toBe('virat-kohli');
     expect(playerInitials('Virat Kohli')).toBe('VK');
+  });
+
+  it('guards slugify and photo URLs against empty, numeric, or missing-photo names', () => {
+    expect(playerSlug(null)).toBe('');
+    expect(playerSlug(undefined)).toBe('');
+    expect(playerSlug('')).toBe('');
+    expect(playerSlug('   ')).toBe('');
+    expect(playerSlug('123')).toBe('');
+    expect(playerSlug('—')).toBe('');
+    expect(playerSlug('Glenn Maxwell')).toBe('glenn-maxwell');
+    expect(playerSlug('R. Ashwin')).toBe('r-ashwin');
+    expect(playerInitials('—')).toBe('');
+    expect(playerInitials(null)).toBe('');
+
+    expect(playerPhotoUrl(null)).toBeNull();
+    expect(playerPhotoUrl('')).toBeNull();
+    expect(playerPhotoUrl('—')).toBeNull();
+    expect(playerPhotoUrl('123')).toBeNull();
+    expect(playerPhotoUrl('Tim David')).toBeNull();
+    expect(playerPhotoUrl('Virat Kohli')).toBe('/players/virat-kohli.jpg');
+  });
+
+  it('never builds invalid /players/ URLs during an innings change', () => {
+    const balls = [
+      ...makeLegalBalls(1, 30, 1),
+      {
+        seq: 31,
+        cycle: 1,
+        innings: 2,
+        over: 0,
+        ball: 1,
+        runs: 0,
+        extra_type: null,
+        wicket: false,
+        batter: 'Travis Head',
+        bowler: 'Jasprit Bumrah',
+      },
+    ];
+    const { striker, nonStriker } = currentBatters(balls);
+    expect(nonStriker).toBeNull();
+    const urls = [striker, nonStriker, balls[balls.length - 1].bowler].map(playerPhotoUrl);
+    for (const u of urls) {
+      if (u !== null) {
+        expect(u).not.toContain('/players/.');
+        expect(u).not.toContain('/players/-');
+        expect(u).not.toContain('/players/undefined');
+      }
+    }
+    expect(urls).toEqual(['/players/travis-head.jpg', null, '/players/jasprit-bumrah.jpg']);
   });
 });

@@ -7,30 +7,33 @@ import {
   matchResultText,
   partnership,
   playerInitials,
+  playerPhotoUrl,
   playerSlug,
   recentOvers,
   requiredRate,
 } from '../lib/broadcast.js';
 import { isLegal } from '../lib/scoreboard.js';
 
-function PortraitCard({ name, team, badge, badgeTone, statsLine, subLine }) {
+function PortraitCard({ name, team, badge, badgeTone, statsLine, subLine, emptyLabel = 'Waiting…' }) {
   const [failedSlug, setFailedSlug] = useState(null);
   const isAus = String(team).toLowerCase().includes('aus');
   const slug = playerSlug(name);
+  const photoUrl = playerPhotoUrl(name);
   const initials = playerInitials(name);
-  const imgFailed = failedSlug === slug;
+  const showImg = Boolean(photoUrl && failedSlug !== slug);
+  const hasPlayer = Boolean(slug);
 
   return (
     <div className="stitch-portrait-col">
       <div className={`stitch-portrait-frame ${isAus ? 'frame-aus' : 'frame-ind'}`}>
-        {badge && (
+        {badge && hasPlayer && (
           <span className={`stitch-portrait-badge ${badgeTone || ''}`}>
             {badge}
           </span>
         )}
-        {!imgFailed && name ? (
+        {showImg ? (
           <img
-            src={`/players/${slug}.jpg`}
+            src={photoUrl}
             alt={name}
             width={160}
             height={190}
@@ -40,13 +43,20 @@ function PortraitCard({ name, team, badge, badgeTone, statsLine, subLine }) {
           />
         ) : (
           <div className="stitch-portrait-fallback" aria-hidden="true">
-            <span className="stitch-portrait-initials">{initials}</span>
+            {initials ? (
+              <span className="stitch-portrait-initials">{initials}</span>
+            ) : (
+              <svg viewBox="0 0 40 40" width="56" height="56" opacity="0.35">
+                <circle cx="20" cy="14" r="6" fill="currentColor" />
+                <path d="M8 36c1-8 7-12 12-12s11 4 12 12" fill="currentColor" />
+              </svg>
+            )}
           </div>
         )}
       </div>
-      <div className="stitch-portrait-name">{name || '—'}</div>
-      {statsLine && <div className="stitch-portrait-stats">{statsLine}</div>}
-      {subLine && <div className="stitch-portrait-stats">{subLine}</div>}
+      <div className="stitch-portrait-name">{hasPlayer ? name : emptyLabel}</div>
+      {hasPlayer && statsLine && <div className="stitch-portrait-stats">{statsLine}</div>}
+      {hasPlayer && subLine && <div className="stitch-portrait-stats">{subLine}</div>}
     </div>
   );
 }
@@ -213,16 +223,18 @@ export default function BroadcastBoard({ scoreboard, balls, teams, cycle, stale 
       </div>
       <div className="stitch-portraits-pair">
         <PortraitCard
-          name={sCard?.name || '—'}
+          name={sCard?.name || ''}
+          emptyLabel="Waiting for batter"
           team={bState.battingTeam}
           badge="ON STRIKE"
           badgeTone="badge-gold"
           statsLine={sCard ? `${sCard.runs} (${sCard.ballsFaced}) · ${sCard.fours}x4 · ${sCard.sixes}x6` : ''}
         />
         <PortraitCard
-          name={nsCard?.name || '—'}
+          name={nsCard?.name || ''}
+          emptyLabel="Waiting for next batter"
           team={bState.battingTeam}
-          statsLine={nsCard ? `${nsCard.runs} (${nsCard.ballsFaced}) · ${nsCard.fours}x4 · ${nsCard.sixes}x6` : 'Waiting'}
+          statsLine={nsCard ? `${nsCard.runs} (${nsCard.ballsFaced}) · ${nsCard.fours}x4 · ${nsCard.sixes}x6` : ''}
         />
       </div>
     </div>
@@ -239,7 +251,8 @@ export default function BroadcastBoard({ scoreboard, balls, teams, cycle, stale 
       </div>
       <div className="stitch-portraits-pair">
         <PortraitCard
-          name={bCard?.name || '—'}
+          name={bCard?.name || ''}
+          emptyLabel="Waiting for bowler"
           team={bState.bowlingTeam}
           badge="BOWLING"
           badgeTone="badge-ink"

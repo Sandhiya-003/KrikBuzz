@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { playerInitials, playerSlug } from '../lib/broadcast.js';
+import { playerInitials, playerPhotoUrl, playerSlug } from '../lib/broadcast.js';
 
 export default function PlayerAvatar({ name, team = 'India', size = 44, decorative = true }) {
   const [failedSlug, setFailedSlug] = useState(null);
   const isAus = String(team).toLowerCase().includes('aus');
   const slug = playerSlug(name);
+  const photoUrl = playerPhotoUrl(name);
   const initials = playerInitials(name);
   const teamCode = isAus ? 'AUS' : 'IND';
-  const imgFailed = failedSlug === slug;
+  const showImg = Boolean(photoUrl && failedSlug !== slug);
 
   return (
     <span
@@ -15,9 +16,9 @@ export default function PlayerAvatar({ name, team = 'India', size = 44, decorati
       style={{ width: size, height: size }}
       aria-hidden={decorative ? 'true' : undefined}
     >
-      {!imgFailed && name ? (
+      {showImg ? (
         <img
-          src={`/players/${slug}.jpg`}
+          src={photoUrl}
           alt={decorative ? '' : name}
           width={size}
           height={size}
@@ -37,7 +38,7 @@ export default function PlayerAvatar({ name, team = 'India', size = 44, decorati
             <circle cx="20" cy="14" r="6" fill="currentColor" opacity="0.22" />
             <path d="M8 36c1-8 7-12 12-12s11 4 12 12" fill="currentColor" opacity="0.2" />
           </svg>
-          <span className="player-initials">{initials}</span>
+          {initials && <span className="player-initials">{initials}</span>}
         </>
       )}
       <span className={`avatar-corner ${isAus ? 'corner-aus' : 'corner-ind'}`}>
