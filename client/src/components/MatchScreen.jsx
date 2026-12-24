@@ -180,7 +180,6 @@ export default function MatchScreen() {
           <h1 style={{ margin: 0, display: 'flex', alignItems: 'center' }}>
             <BrandLogo dark={theme === 'dark'} size={34} />
           </h1>
-          <span className="stitch-sim-pill">SIMULATED MATCH</span>
         </div>
 
         <div className="stitch-header-right">

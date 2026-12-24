@@ -100,9 +100,8 @@ export default function Scorebug({ scoreboard, balls, teams, cycle }) {
             LIVE
           </span>
           <span className="scorebug-title">
-            {teamA.slice(0, 3).toUpperCase()} vs {teamB.slice(0, 3).toUpperCase()} · 5-Over Demo Match
+            {teamA.slice(0, 3).toUpperCase()} vs {teamB.slice(0, 3).toUpperCase()} · 5-Over Live Match
           </span>
-          <span className="sim-tag">SIMULATED MATCH</span>
         </div>
 
         <div className="scorebug-bar">

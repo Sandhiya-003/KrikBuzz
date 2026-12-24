@@ -312,7 +312,7 @@ export default function BroadcastBoard({ scoreboard, balls, teams, cycle, stale 
             </span>
           )}
           <span className="stitch-match-title">
-            {teamA.slice(0, 3).toUpperCase()} vs {teamB.slice(0, 3).toUpperCase()} · 5-Over Demo Match
+            {teamA.slice(0, 3).toUpperCase()} vs {teamB.slice(0, 3).toUpperCase()} · 5-Over Live Match
           </span>
         </div>
         <span className="stitch-phase-label">

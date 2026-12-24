@@ -51,7 +51,7 @@ export default function Scoreboard({ scoreboard, teams }) {
         </span>
         <span className="flag-badge flag-aus" aria-hidden="true">{shortB}</span>
       </div>
-      <p className="hero-subtitle">Krikbuzz Live · 5-Over Demo Match</p>
+      <p className="hero-subtitle">Krikbuzz Live · 5-Over Live Match</p>
 
       <div className="hero-score-grid">
         <div>

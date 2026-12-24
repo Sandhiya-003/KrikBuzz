@@ -86,13 +86,12 @@ export default function AuthScreen() {
 
         <div className="stitch-auth-left-top">
           <BrandLogo dark size={40} />
-          <span className="stitch-auth-sim-pill">SIMULATED MATCH</span>
         </div>
 
         <div className="stitch-auth-left-mid">
           <div className="stitch-auth-pills">
             <span className="stitch-gold-pill">OVER&apos;S UP. LOCK YOUR PICK.</span>
-            <span className="stitch-ghost-pill">IND VS AUS · 5-OVER DEMO</span>
+            <span className="stitch-ghost-pill">IND VS AUS · 5-OVER MATCH</span>
           </div>
           <h2 className="stitch-auth-hero">One screen. Every ball. Zero clutter.</h2>
           <p className="stitch-auth-sub">
