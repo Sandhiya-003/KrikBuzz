@@ -18,6 +18,7 @@ Real-time cricket match centre built with Node.js (ESM, Express 4, `ws`, `pg`), 
 | G1 | AI ball commentary (batched + cached) | Done | Batches of 20, `commentary_cache`, strict validator, template fallback |
 | G2 | AI innings summary | Not built | Optional bonus not implemented |
 | G3 | Ask the match (grounded Q&A) | Done | Intent-only Gemini + keyword router + grounding check |
+| Bonus | PWA offline scorecard & catch-up | Partial | Manifest, icons, handwritten SW, offline snapshot store, stale UI & catch-up banner implemented and unit-tested; manual browser/phone Lighthouse & install checks pending (`scripts/verify-pwa.md`) |
 
 ## Tech Stack
 

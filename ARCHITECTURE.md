@@ -166,3 +166,11 @@ Already implemented today: single hub subscription per match, single `JSON.strin
 - **Client unit tests (`npm --prefix client test`):** Vitest tests for `matchReducer`, `chatReducer`, and `askState`.
 - **Contract tests (`npm --prefix server run test:contract`):** End-to-end HTTP + WS checks against `BASE_URL` or isolated `TEST_DATABASE_URL`.
 - **Operational scripts (`server/scripts/`):** `ws-load-test.js`, `predictions-check.js`, `chat-check.js`, `ask-check.js`, and `verify-live.js`.
+
+## 9. Offline PWA Flow & Caching Scope
+
+- **Service worker (`client/public/sw.js`):** Handwritten, no Workbox. Uses `kb-shell-<VERSION>` (cache-first for static assets, network-first 3s timeout for SPA navigation) and `kb-data-<VERSION>` (network-first 4s timeout, capped at 30 entries).
+- **What is cached:** Only public read endpoints (`GET /api/matches`, `GET /api/matches/:id/{snapshot,scoreboard,balls,commentary}`) and same-origin static assets. Auth, chat, ask, predictions, leaderboard, simulate, health, WebSocket upgrades, cross-origin requests, and all non-GET requests are never cached.
+- **Client offline store (`client/src/lib/offlineStore.js`):** Stores the current cycle's balls and commentary in `localStorage` under `kb_snapshot_<matchId>` (throttled every 2s, flushed on hide/pagehide, 200 KB cap, zero tokens or user data).
+- **Stale hydration & catch-up (`client/src/lib/useMatchFeed.js`):** Hydrates immediately from localStorage as `stale: true`, displays `OFFLINE · LAST KNOWN` and disables write controls while offline (never queuing writes), keeps sessions alive on network errors (`authUnverified`) while still clearing on real `401`, and catches up via fresh snapshot (if stale or offline >30s) then WebSocket `since=lastSeq`.
+- **Logout cleanup:** Posting `CLEAR_DATA` deletes `kb-data-*` caches on logout.
