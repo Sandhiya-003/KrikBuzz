@@ -15,7 +15,8 @@ import PredictTab from './PredictTab.jsx';
 import LeaderboardTab from './LeaderboardTab.jsx';
 import ChatTab from './ChatTab.jsx';
 import AskTab from './AskTab.jsx';
-import TabBar from './TabBar.jsx';
+import TabBar, { TABS } from './TabBar.jsx';
+import ErrorBoundary from './ErrorBoundary.jsx';
 import { EmptyState, ErrorState, LoadingState } from './States.jsx';
 
 export default function MatchScreen() {
@@ -33,6 +34,11 @@ export default function MatchScreen() {
   const [activeTab, setActiveTab] = useState('live');
   const [teams, setTeams] = useState({ teamA: 'India', teamB: 'Australia' });
   const [announcement, setAnnouncement] = useState('');
+
+  useEffect(() => {
+    const label = TABS.find((t) => t.id === activeTab)?.label || 'Live';
+    document.title = `${label} · Krikbuzz Live`;
+  }, [activeTab]);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,6 +61,36 @@ export default function MatchScreen() {
   const currentOver = selectCurrentOverDeliveries(state);
   const feed = selectFeed(state);
 
+  const liveContent = (
+    <>
+      <div className="conn-bar">
+        <ConnectionBadge status={connection} />
+      </div>
+
+      {state.status === 'loading' && <LoadingState />}
+      {state.status === 'error' && (
+        <ErrorState message={state.error} onRetry={retry} />
+      )}
+      {state.status === 'ready' && (
+        <>
+          <Scoreboard scoreboard={scoreboard} teams={teams} />
+          {state.balls.length === 0 ? (
+            <EmptyState />
+          ) : (
+            <>
+              <OverChips deliveries={currentOver} />
+              <BallFeed
+                feed={feed}
+                commentaryBySeq={state.commentaryBySeq}
+                onAnnounce={setAnnouncement}
+              />
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+
   return (
     <div className="app-shell">
       <a href="#main-content" className="skip-link">
@@ -71,6 +107,12 @@ export default function MatchScreen() {
         </div>
       </header>
 
+      {connection === 'offline' && (
+        <div className="offline-banner" role="status">
+          You are offline. Reconnecting when connection returns…
+        </div>
+      )}
+
       <TabBar activeTab={activeTab} onChange={setActiveTab} />
 
       <main id="main-content" className="main-content">
@@ -78,65 +120,55 @@ export default function MatchScreen() {
           {announcement}
         </div>
 
-        <div
-          role="tabpanel"
-          id={`panel-${activeTab}`}
-          aria-labelledby={`tab-${activeTab}`}
-        >
-          {activeTab === 'live' && (
-            <>
-              <div className="conn-bar">
-                <ConnectionBadge status={connection} />
-              </div>
+        <div className="match-layout">
+          <div className="match-left desktop-only">
+            <ErrorBoundary message="Live feed encountered an error. Please reload.">
+              {liveContent}
+            </ErrorBoundary>
+          </div>
 
-              {state.status === 'loading' && <LoadingState />}
-              {state.status === 'error' && (
-                <ErrorState message={state.error} onRetry={retry} />
+          <div
+            className="match-right"
+            role="tabpanel"
+            id={`panel-${activeTab}`}
+            aria-labelledby={`tab-${activeTab}`}
+          >
+            <ErrorBoundary key={activeTab} message="This tab encountered an error. Please reload.">
+              {activeTab === 'live' && <div className="mobile-only">{liveContent}</div>}
+              {activeTab === 'live' && (
+                <div className="desktop-only card state-box">
+                  <p className="muted-text">
+                    Pick a tab above to predict the next over, check the leaderboard, chat with fans, or ask the match.
+                  </p>
+                </div>
               )}
-              {state.status === 'ready' && (
-                <>
-                  <Scoreboard scoreboard={scoreboard} teams={teams} />
-                  {state.balls.length === 0 ? (
-                    <EmptyState />
-                  ) : (
-                    <>
-                      <OverChips deliveries={currentOver} />
-                      <BallFeed
-                        feed={feed}
-                        commentaryBySeq={state.commentaryBySeq}
-                        onAnnounce={setAnnouncement}
-                      />
-                    </>
-                  )}
-                </>
+
+              {activeTab === 'predict' && (
+                <PredictTab
+                  matchId="demo"
+                  overKey={overKey}
+                  connection={connection}
+                  leaderboardTick={leaderboardTick}
+                  onAnnounce={setAnnouncement}
+                />
               )}
-            </>
-          )}
 
-          {activeTab === 'predict' && (
-            <PredictTab
-              matchId="demo"
-              overKey={overKey}
-              connection={connection}
-              leaderboardTick={leaderboardTick}
-              onAnnounce={setAnnouncement}
-            />
-          )}
+              {activeTab === 'leaderboard' && (
+                <LeaderboardTab matchId="demo" leaderboardTick={leaderboardTick} />
+              )}
 
-          {activeTab === 'leaderboard' && (
-            <LeaderboardTab matchId="demo" leaderboardTick={leaderboardTick} />
-          )}
+              {activeTab === 'chat' && (
+                <ChatTab
+                  matchId="demo"
+                  chatState={chatState}
+                  onAddMessage={addChatMessage}
+                  onRetryHistory={retryChat}
+                />
+              )}
 
-          {activeTab === 'chat' && (
-            <ChatTab
-              matchId="demo"
-              chatState={chatState}
-              onAddMessage={addChatMessage}
-              onRetryHistory={retryChat}
-            />
-          )}
-
-          {activeTab === 'ask' && <AskTab matchId="demo" />}
+              {activeTab === 'ask' && <AskTab matchId="demo" />}
+            </ErrorBoundary>
+          </div>
         </div>
       </main>
     </div>

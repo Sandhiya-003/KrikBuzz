@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { apiFetch } from './api.js';
+import { apiFetch, setUnauthorizedHandler } from './api.js';
 
 const TOKEN_KEY = 'krikbuzz_token';
 const USER_KEY = 'krikbuzz_user';
@@ -35,12 +35,14 @@ export function AuthProvider({ children }) {
     }
   });
   const [checking, setChecking] = useState(() => Boolean(readStorage(TOKEN_KEY)));
+  const [sessionMessage, setSessionMessage] = useState('');
 
-  const clearAuth = useCallback(() => {
+  const clearAuth = useCallback((msg = '') => {
     writeStorage(TOKEN_KEY, null);
     writeStorage(USER_KEY, null);
     setToken(null);
     setUser(null);
+    setSessionMessage(msg);
   }, []);
 
   const saveAuth = useCallback((nextToken, nextUser) => {
@@ -48,7 +50,15 @@ export function AuthProvider({ children }) {
     writeStorage(USER_KEY, JSON.stringify(nextUser));
     setToken(nextToken);
     setUser(nextUser);
+    setSessionMessage('');
   }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      clearAuth('Your session expired. Please sign in again.');
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [clearAuth]);
 
   useEffect(() => {
     if (!token) {
@@ -98,7 +108,7 @@ export function AuthProvider({ children }) {
   }, [clearAuth]);
 
   return (
-    <AuthContext.Provider value={{ user, token, checking, login, signup, logout }}>
+    <AuthContext.Provider value={{ user, token, checking, sessionMessage, login, signup, logout }}>
       {children}
     </AuthContext.Provider>
   );

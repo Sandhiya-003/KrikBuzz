@@ -17,6 +17,15 @@ Real-time cricket match centre built with Node.js (ESM, Express 4, `ws`, `pg`), 
   - Match statistics are computed purely in code from the current cycle's recorded balls in Postgres, and answers are rendered from fixed templates.
   - A grounding check (`assertGrounded`) verifies every number in the final answer exists in the computed facts; any mismatch or unsupported intent returns `"I cannot answer that from the match data."`.
   - If Gemini is unavailable, slow, or over quota, a deterministic keyword router (`keywordRoute`) handles canonical questions. Rate-limited to `10 requests / 60s` per user.
+
+## Accessibility
+
+- Landmarks (`header`, `nav`, `main`), skip link, single `<h1>`, `lang="en"`, per-tab `document.title`, and `>= 44px` touch targets.
+- Keyboard navigation: `ArrowLeft`/`ArrowRight`/`Home`/`End` on the tab bar and arrow keys inside the prediction radiogroup, with visible `:focus-visible` outlines.
+- Polite `aria-live` announcements for key match events (wickets, fours, sixes, over totals), chat log, and Ask log without spamming every ball or character.
+- State is never conveyed by colour alone (connection badge text, `(you)` leaderboard marker, text badges for `WICKET`/`FOUR`/`SIX`, `Not in the match data` refusal label).
+- `prefers-reduced-motion` and `prefers-color-scheme: dark` supported.
+- **Note**: Automated unit and layout checks were run; a manual screen-reader pass with NVDA or VoiceOver was not performed in this environment.
 - **Caching & Non-Blocking Design**:
   - Commentary is cached by `(script position, delivery fingerprint)` in `commentary_cache` so each script position is generated at most once across loops and restarts.
   - The ball simulator never awaits Gemini; cached lines are attached synchronously, and uncached balls publish immediately with `commentary: null` and receive a late `commentary` message (with a 15s template safety net).

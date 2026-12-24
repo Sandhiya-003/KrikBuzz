@@ -1,6 +1,7 @@
 import { AuthProvider, useAuth } from './lib/auth.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
 import MatchScreen from './components/MatchScreen.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { LoadingState } from './components/States.jsx';
 
 function AppShell() {
@@ -19,8 +20,10 @@ function AppShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppShell />
-    </AuthProvider>
+    <ErrorBoundary message="Something went wrong. Please reload.">
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

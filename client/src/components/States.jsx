@@ -1,6 +1,7 @@
 export function LoadingState() {
   return (
-    <div className="card" aria-busy="true" aria-label="Loading match">
+    <div className="card" aria-busy="true">
+      <span className="sr-only">Loading…</span>
       <div className="skeleton" style={{ width: '45%' }} />
       <div className="skeleton skeleton-lg" />
       <div className="skeleton" style={{ width: '70%' }} />

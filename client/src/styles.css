@@ -95,9 +95,13 @@ body {
   left: 8px;
 }
 
-button, input {
+button, input, textarea {
   font: inherit;
   color: inherit;
+}
+
+input, textarea {
+  font-size: 16px;
 }
 
 button {
@@ -107,10 +111,27 @@ button {
 }
 
 .app-shell {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding-bottom: 72px;
+  padding-bottom: calc(72px + env(safe-area-inset-bottom));
+}
+
+.offline-banner {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-bottom: 1px solid var(--danger);
+  text-align: center;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.desktop-only {
+  display: none;
+}
+.mobile-only {
+  display: block;
 }
 
 .app-header {
@@ -179,7 +200,7 @@ button {
 
 /* Auth Screen */
 .auth-wrap {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -467,6 +488,21 @@ button {
 @media (min-width: 768px) {
   .app-shell {
     padding-bottom: 16px;
+  }
+  .main-content {
+    max-width: 1120px;
+  }
+  .desktop-only {
+    display: block;
+  }
+  .mobile-only {
+    display: none;
+  }
+  .match-layout {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 16px;
+    align-items: start;
   }
   .tab-bar {
     position: static;

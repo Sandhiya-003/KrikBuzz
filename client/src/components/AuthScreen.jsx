@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth.jsx';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function AuthScreen() {
-  const { login, signup } = useAuth();
+  const { login, signup, sessionMessage } = useAuth();
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -82,9 +82,9 @@ export default function AuthScreen() {
           </button>
         </div>
 
-        {serverError && (
+        {(serverError || sessionMessage) && (
           <div className="alert-error" role="alert">
-            {serverError}
+            {serverError || sessionMessage}
           </div>
         )}
 
