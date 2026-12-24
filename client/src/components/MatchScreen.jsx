@@ -1,20 +1,11 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { batRuns } from '../lib/scoreboard.js';
-import { battingState, recentOvers } from '../lib/broadcast.js';
 import { useMatchFeed } from '../lib/useMatchFeed.js';
 import { usePredictionResults } from '../lib/usePredictionResults.js';
-import {
-  selectCurrentOverDeliveries,
-  selectFeed,
-  selectScoreboard,
-} from '../lib/matchReducer.js';
+import { selectFeed, selectScoreboard } from '../lib/matchReducer.js';
 import ConnectionBadge from './ConnectionBadge.jsx';
-import Scorebug from './Scorebug.jsx';
-import EventStrap from './EventStrap.jsx';
-import NowPlayingPanel from './NowPlayingPanel.jsx';
-import OverChips from './OverChips.jsx';
+import BroadcastBoard from './BroadcastBoard.jsx';
 import BallFeed from './BallFeed.jsx';
 import PredictTab from './PredictTab.jsx';
 import LeaderboardTab from './LeaderboardTab.jsx';
@@ -22,9 +13,23 @@ import ChatTab from './ChatTab.jsx';
 import AskTab from './AskTab.jsx';
 import CelebrationPopup from './CelebrationPopup.jsx';
 import BrandLogo from './BrandLogo.jsx';
-import TabBar, { TABS } from './TabBar.jsx';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import { EmptyState, ErrorState, LoadingState } from './States.jsx';
+
+const PANEL_TABS = [
+  { id: 'predict', label: 'Predict' },
+  { id: 'leaderboard', label: 'Board' },
+  { id: 'chat', label: 'Chat' },
+  { id: 'ask', label: 'Ask' },
+];
+
+const MOBILE_TABS = [
+  { id: 'live', label: 'Live' },
+  { id: 'predict', label: 'Predict' },
+  { id: 'leaderboard', label: 'Board' },
+  { id: 'chat', label: 'Chat' },
+  { id: 'ask', label: 'Ask' },
+];
 
 export default function MatchScreen() {
   const { user, logout } = useAuth();
@@ -38,7 +43,9 @@ export default function MatchScreen() {
     leaderboardTick,
     retry,
   } = useMatchFeed('demo');
-  const [activeTab, setActiveTab] = useState('live');
+
+  const [panelTab, setPanelTab] = useState('predict');
+  const [mobileTab, setMobileTab] = useState('live');
   const [teams, setTeams] = useState({ teamA: 'India', teamB: 'Australia' });
   const [announcement, setAnnouncement] = useState('');
   const [theme, setTheme] = useState('light');
@@ -52,9 +59,9 @@ export default function MatchScreen() {
   });
 
   useEffect(() => {
-    const label = TABS.find((t) => t.id === activeTab)?.label || 'Live';
+    const label = MOBILE_TABS.find((t) => t.id === mobileTab)?.label || 'Live';
     document.title = `${label} · Krikbuzz Live`;
-  }, [activeTab]);
+  }, [mobileTab]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -70,7 +77,7 @@ export default function MatchScreen() {
         }
       })
       .catch(() => {
-        // Fallback to India vs Australia
+        // fallback to India vs Australia
       });
     return () => {
       cancelled = true;
@@ -78,43 +85,43 @@ export default function MatchScreen() {
   }, []);
 
   const scoreboard = selectScoreboard(state);
-  const currentOver = selectCurrentOverDeliveries(state);
   const feed = selectFeed(state);
-  const bState = battingState(state.balls, teams);
-  const recentOversList = recentOvers(state.balls, bState.innings, 3);
-  const userInitial = (user?.name || 'F').charAt(0).toUpperCase();
 
-  let fours = 0;
-  let sixes = 0;
-  for (const b of state.balls) {
-    if (b.extra_type === 'wide') continue;
-    const br = batRuns(b);
-    if (br === 4) fours += 1;
-    else if (br === 6) sixes += 1;
+  function openLeaderboard() {
+    setPanelTab('leaderboard');
+    setMobileTab('leaderboard');
   }
 
-  const liveMatchStatsCard = state.status === 'ready' && state.balls.length > 0 && (
-    <section className="card" aria-label="Match boundary summary">
-      <h2 className="section-title">Match Stats</h2>
-      <div className="stats-grid">
-        <div>
-          <div className="stat-value">{fours}</div>
-          <div className="stat-label">Fours</div>
-        </div>
-        <div>
-          <div className="stat-value">{sixes}</div>
-          <div className="stat-label">Sixes</div>
-        </div>
-        <div>
-          <div className="stat-value">{state.balls.length}</div>
-          <div className="stat-label">Deliveries</div>
-        </div>
-      </div>
-    </section>
-  );
+  function renderPanelBody(tabId) {
+    if (tabId === 'predict') {
+      return (
+        <PredictTab
+          matchId="demo"
+          overKey={overKey}
+          connection={connection}
+          leaderboardTick={leaderboardTick}
+          onAnnounce={setAnnouncement}
+        />
+      );
+    }
+    if (tabId === 'leaderboard') {
+      return <LeaderboardTab matchId="demo" leaderboardTick={leaderboardTick} />;
+    }
+    if (tabId === 'chat') {
+      return (
+        <ChatTab
+          matchId="demo"
+          chatState={chatState}
+          onAddMessage={addChatMessage}
+          onRetryHistory={retryChat}
+        />
+      );
+    }
+    return <AskTab matchId="demo" />;
+  }
 
   return (
-    <div className="app-shell">
+    <div className="stitch-shell">
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
@@ -126,163 +133,140 @@ export default function MatchScreen() {
           onClose={dismissCelebration}
           onSeeLeaderboard={() => {
             dismissCelebration();
-            setActiveTab('leaderboard');
+            openLeaderboard();
           }}
         />
       )}
 
-      <aside className="app-sidebar" aria-label="Primary navigation">
-        <BrandLogo dark={theme === 'dark'} size={38} />
-
-        <TabBar activeTab={activeTab} onChange={setActiveTab} variant="sidebar" />
-
-        <div className="sidebar-promo">
-          <strong>MATCH-DAY EDITION</strong>
-          <span className="muted-text">Real-time. Grounded.</span>
+      <header className="stitch-header">
+        <div className="stitch-header-left">
+          <h1 style={{ margin: 0, display: 'flex', alignItems: 'center' }}>
+            <BrandLogo dark={theme === 'dark'} size={34} />
+          </h1>
+          <span className="stitch-sim-pill">SIMULATED MATCH</span>
         </div>
 
-        <button
-          type="button"
-          className="btn theme-toggle"
-          onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-        >
-          {theme === 'dark' ? 'Newsprint Light' : 'Floodlight Dark'}
-        </button>
-      </aside>
+        <div className="stitch-header-right">
+          <ConnectionBadge status={connection} />
+          <button
+            type="button"
+            className="stitch-theme-btn"
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          >
+            {theme === 'dark' ? '☀ NEWSPRINT' : '☾ FLOODLIGHT'}
+          </button>
+          <button type="button" className="stitch-logout-btn" onClick={logout}>
+            Log out
+          </button>
+        </div>
+      </header>
 
-      <div className="app-body">
-        <header className="app-header">
-          <h1 className="mobile-only" style={{ margin: 0 }}>
-            <BrandLogo dark={theme === 'dark'} size={32} />
-          </h1>
-          <div className="header-search" aria-hidden="true">
-            <span>IND vs AUS · Live Demo Match</span>
-          </div>
+      {connection === 'offline' && (
+        <div className="offline-banner" role="status">
+          You are offline. Reconnecting when connection returns…
+        </div>
+      )}
 
-          <div className="header-right">
-            <ConnectionBadge status={connection} />
-            <div className="header-user">
-              <span className="avatar" aria-hidden="true">{userInitial}</span>
-              <span className="user-name">{user?.name}</span>
-              <button type="button" className="btn" onClick={logout}>
-                Log out
-              </button>
-            </div>
-          </div>
-        </header>
+      <main id="main-content" className="stitch-main">
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {announcement}
+        </div>
 
-        {connection === 'offline' && (
-          <div className="offline-banner" role="status">
-            You are offline. Reconnecting when connection returns…
-          </div>
+        {state.status === 'loading' && <LoadingState />}
+        {state.status === 'error' && (
+          <ErrorState message={state.error} onRetry={retry} />
         )}
 
-        <main id="main-content" className="main-content">
-          <div className="sr-only" aria-live="polite" aria-atomic="true">
-            {announcement}
-          </div>
-
-          {state.status === 'loading' && <LoadingState />}
-          {state.status === 'error' && (
-            <ErrorState message={state.error} onRetry={retry} />
-          )}
-          {state.status === 'ready' && (
-            <>
-              <Scorebug
+        {state.status === 'ready' && (
+          <>
+            <div className={mobileTab === 'live' ? '' : 'desktop-only'}>
+              <BroadcastBoard
                 scoreboard={scoreboard}
                 balls={state.balls}
                 teams={teams}
                 cycle={state.cycle}
               />
-              <EventStrap balls={state.balls} teams={teams} />
-            </>
-          )}
+            </div>
 
-          <div className="desktop-only">
-            <TabBar activeTab={activeTab} onChange={setActiveTab} variant="subtab" />
-          </div>
+            {/* Desktop 2-column content row */}
+            <div className="stitch-content-grid desktop-only">
+              <ErrorBoundary message="Ball feed encountered an error. Please reload.">
+                {state.balls.length === 0 ? (
+                  <EmptyState />
+                ) : (
+                  <BallFeed
+                    feed={feed}
+                    commentaryBySeq={state.commentaryBySeq}
+                    onAnnounce={setAnnouncement}
+                  />
+                )}
+              </ErrorBoundary>
 
-          <div
-            role="tabpanel"
-            id={`panel-${activeTab}`}
-            aria-labelledby={`tab-${activeTab}`}
-          >
-            <ErrorBoundary key={activeTab} message="This tab encountered an error. Please reload.">
-              {activeTab === 'live' && (
-                <div className="desktop-grid">
-                  <div>
-                    {state.status === 'ready' &&
-                      (state.balls.length === 0 ? (
-                        <EmptyState />
-                      ) : (
-                        <>
-                          <NowPlayingPanel balls={state.balls} teams={teams} />
-                          <OverChips
-                            deliveries={currentOver}
-                            recentOvers={recentOversList}
-                          />
-                          <BallFeed
-                            feed={feed}
-                            commentaryBySeq={state.commentaryBySeq}
-                            onAnnounce={setAnnouncement}
-                          />
-                        </>
-                      ))}
-                    <div className="desktop-only">
-                      {liveMatchStatsCard}
-                      <AskTab matchId="demo" />
-                    </div>
-                  </div>
+              <section className="stitch-right-panel" aria-label="Match tools">
+                <div className="stitch-panel-tabs" role="tablist" aria-label="Match tools">
+                  {PANEL_TABS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={panelTab === t.id}
+                      className={`stitch-ptab ${panelTab === t.id ? 'ptab-active' : ''}`}
+                      onClick={() => setPanelTab(t.id)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="stitch-panel-body" role="tabpanel">
+                  <ErrorBoundary key={panelTab} message="This tab encountered an error. Please reload.">
+                    {renderPanelBody(panelTab)}
+                  </ErrorBoundary>
+                </div>
+              </section>
+            </div>
 
-                  <div className="desktop-only">
-                    <PredictTab
-                      matchId="demo"
-                      overKey={overKey}
-                      connection={connection}
-                      leaderboardTick={leaderboardTick}
+            {/* Mobile single-column active tab */}
+            <div className="mobile-only">
+              <ErrorBoundary key={mobileTab} message="This tab encountered an error. Please reload.">
+                {mobileTab === 'live' ? (
+                  state.balls.length === 0 ? (
+                    <EmptyState />
+                  ) : (
+                    <BallFeed
+                      feed={feed}
+                      commentaryBySeq={state.commentaryBySeq}
                       onAnnounce={setAnnouncement}
                     />
-                    <LeaderboardTab matchId="demo" leaderboardTick={leaderboardTick} />
-                    <ChatTab
-                      matchId="demo"
-                      chatState={chatState}
-                      onAddMessage={addChatMessage}
-                      onRetryHistory={retryChat}
-                    />
+                  )
+                ) : (
+                  <div className="stitch-right-panel">
+                    <div className="stitch-panel-body">
+                      {renderPanelBody(mobileTab)}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </ErrorBoundary>
+            </div>
+          </>
+        )}
+      </main>
 
-              {activeTab === 'predict' && (
-                <PredictTab
-                  matchId="demo"
-                  overKey={overKey}
-                  connection={connection}
-                  leaderboardTick={leaderboardTick}
-                  onAnnounce={setAnnouncement}
-                />
-              )}
-
-              {activeTab === 'leaderboard' && (
-                <LeaderboardTab matchId="demo" leaderboardTick={leaderboardTick} />
-              )}
-
-              {activeTab === 'chat' && (
-                <ChatTab
-                  matchId="demo"
-                  chatState={chatState}
-                  onAddMessage={addChatMessage}
-                  onRetryHistory={retryChat}
-                />
-              )}
-
-              {activeTab === 'ask' && <AskTab matchId="demo" />}
-            </ErrorBoundary>
-          </div>
-        </main>
-      </div>
-
-      <TabBar activeTab={activeTab} onChange={setActiveTab} variant="bottom" />
+      <nav className="stitch-mobile-nav mobile-only" aria-label="Match sections">
+        <div role="tablist" aria-label="Match sections" style={{ display: 'contents' }}>
+          {MOBILE_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === t.id}
+              className={`stitch-mnav-btn ${mobileTab === t.id ? 'mnav-active' : ''}`}
+              onClick={() => setMobileTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }

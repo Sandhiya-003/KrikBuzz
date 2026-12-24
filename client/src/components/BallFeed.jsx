@@ -2,18 +2,18 @@ import { useEffect, useState } from 'react';
 import { isLegal } from '../lib/scoreboard.js';
 
 function eventBadge(b) {
-  if (b.wicket) return { label: 'WICKET', cls: 'badge-wicket' };
+  if (b.wicket) return { label: 'WICKET', cls: 'badge-w', rowCls: 'row-w' };
   if (b.extra_type === 'wide') {
     const extra = b.runs - 1;
-    return { label: extra > 0 ? `WIDE +${extra}` : 'WIDE', cls: '' };
+    return { label: extra > 0 ? `Wd+${extra}` : 'Wd', cls: '', rowCls: '' };
   }
   if (b.extra_type === 'noball') {
     const bat = b.runs - 1;
-    return { label: bat > 0 ? `NO BALL +${bat}` : 'NO BALL', cls: '' };
+    return { label: bat > 0 ? `Nb+${bat}` : 'Nb', cls: '', rowCls: '' };
   }
-  if (b.runs === 4) return { label: 'FOUR', cls: 'badge-four' };
-  if (b.runs === 6) return { label: 'SIX', cls: 'badge-six' };
-  return { label: `${b.runs} ${b.runs === 1 ? 'run' : 'runs'}`, cls: '' };
+  if (b.runs === 4) return { label: 'FOUR', cls: 'badge-4', rowCls: 'row-4' };
+  if (b.runs === 6) return { label: 'SIX', cls: 'badge-6', rowCls: 'row-6' };
+  return { label: String(b.runs), cls: '', rowCls: '' };
 }
 
 export default function BallFeed({ feed, commentaryBySeq, onAnnounce }) {
@@ -42,43 +42,39 @@ export default function BallFeed({ feed, commentaryBySeq, onAnnounce }) {
   const hasMore = !showAll && feed.length > 60;
 
   return (
-    <section className="card" aria-label="Ball by ball feed">
-      <h2 className="section-title">Ball-by-Ball Timeline</h2>
-      <ul className="feed-list">
-        {visible.map((b, idx) => {
+    <section className="stitch-panel" aria-label="Ball by ball commentary">
+      <div className="stitch-panel-head">
+        <h2 className="stitch-panel-title">Ball-by-Ball Commentary</h2>
+        <span className="stitch-panel-count">{feed.length} Balls Recorded</span>
+      </div>
+
+      <ul className="stitch-feed-list">
+        {visible.map((b) => {
           const badge = eventBadge(b);
           const commentary = b.commentary || commentaryBySeq[b.seq];
           return (
-            <li
-              key={b.seq}
-              className={`feed-item ${idx === 0 ? 'feed-featured' : ''}`}
-            >
-              <div className="feed-top">
-                <div className="feed-left">
-                  <span className="feed-over">
-                    {b.over}.{b.ball}
-                  </span>
-                  <span className="feed-matchup">
-                    {b.bowler} to {b.batter}
-                  </span>
+            <li key={b.seq} className={`stitch-feed-row ${badge.rowCls}`}>
+              <span className="stitch-feed-ov">
+                {b.over}.{b.ball}
+              </span>
+              <span className={`stitch-feed-badge ${badge.cls}`}>{badge.label}</span>
+              <div className="stitch-feed-body">
+                <div className="stitch-feed-matchup">
+                  {b.bowler.toUpperCase()} TO {b.batter.toUpperCase()}
                 </div>
-                <span className={`feed-badge ${badge.cls}`}>{badge.label}</span>
+                {commentary && <p className="stitch-feed-comm">{commentary}</p>}
               </div>
-              {commentary && <p className="feed-commentary">{commentary}</p>}
             </li>
           );
         })}
       </ul>
 
       {hasMore && (
-        <button
-          type="button"
-          className="btn"
-          style={{ width: '100%', marginTop: 10 }}
-          onClick={() => setShowAll(true)}
-        >
-          Show earlier balls ({feed.length - 60} more)
-        </button>
+        <div className="stitch-feed-more">
+          <button type="button" className="btn" onClick={() => setShowAll(true)}>
+            Show Earlier Balls ({feed.length - 60} more)
+          </button>
+        </div>
       )}
     </section>
   );

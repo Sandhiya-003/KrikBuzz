@@ -60,49 +60,62 @@ export default function AuthScreen() {
   }
 
   return (
-    <main className="auth-wrap" id="main-content">
-      <div className="auth-shell">
-        <aside className="auth-hero" aria-hidden="true">
-          <div>
-            <BrandLogo dark size={48} />
-            <h2 className="auth-hero-title">Night match meets match-day programme.</h2>
-            <p className="auth-hero-sub">
-              Ball-by-ball updates, next-over predictions, moderated fan chat, and grounded match Q&amp;A in real time.
-            </p>
-            <ul className="auth-features">
-              <li>Live WebSocket scoreboard &amp; replay</li>
-              <li>Over-by-over predictions &amp; live leaderboard</li>
-              <li>Moderated fan chat with rate protection</li>
-              <li>Grounded AI commentary &amp; Ask the Match</li>
-            </ul>
+    <main className="stitch-auth" id="main-content">
+      <aside className="stitch-auth-left">
+        <div className="stitch-auth-left-top">
+          <BrandLogo dark size={40} />
+          <span className="stitch-auth-sim-pill">SIMULATED MATCH</span>
+        </div>
+
+        <div className="stitch-auth-left-mid">
+          <div className="stitch-auth-pills">
+            <span className="stitch-gold-pill">OVER&apos;S UP. LOCK YOUR PICK.</span>
+            <span className="stitch-ghost-pill">IND VS AUS · 5-OVER DEMO</span>
           </div>
-          <span className="sticker-tag">MATCH-DAY PROGRAMME · v1.0</span>
-        </aside>
-
-        <section className="auth-card" aria-labelledby="auth-heading">
-          <h1 id="auth-heading" className="auth-heading-logo">
-            <BrandLogo size={42} />
-          </h1>
-          <p className="muted-text" style={{ fontSize: '0.88rem' }}>
-            {isSignup ? 'Create your fan account to join the match.' : 'Sign in to join the live match centre.'}
+          <h2 className="stitch-auth-hero">One screen. Every ball. Zero clutter.</h2>
+          <p className="stitch-auth-sub">
+            Floodlights up, commentary box open. Follow ball-by-ball action, lock next-over
+            predictions, climb the leaderboard, and ask the match archive anything.
           </p>
+        </div>
 
-          <div className="auth-toggle" role="group" aria-label="Authentication mode">
+        <div className="stitch-auth-left-foot">
+          <span>MATCH CENTRE · BROADCAST EDITION</span>
+          <span>5.0 Overs · Ball-by-Ball</span>
+        </div>
+      </aside>
+
+      <section className="stitch-auth-right" aria-labelledby="auth-heading">
+        <div className="stitch-auth-form-wrap">
+          <div className="mobile-only" style={{ marginBottom: 18 }}>
+            <BrandLogo size={36} />
+          </div>
+
+          <div className="stitch-auth-tabs" role="group" aria-label="Authentication mode">
             <button
               type="button"
               aria-pressed={mode === 'login'}
               onClick={() => switchMode('login')}
             >
-              Log in
+              Sign In
             </button>
             <button
               type="button"
               aria-pressed={mode === 'signup'}
               onClick={() => switchMode('signup')}
             >
-              Sign up
+              Create Account
             </button>
           </div>
+
+          <h1 id="auth-heading" className="stitch-auth-title">
+            {isSignup ? 'Join the Commentary Box' : 'Step into the Commentary Box'}
+          </h1>
+          <p className="stitch-auth-desc">
+            {isSignup
+              ? 'Create a fan account to lock over predictions and join fan chat.'
+              : 'Sign in to lock over predictions and join fan chat.'}
+          </p>
 
           {(serverError || sessionMessage) && (
             <div className="alert-error" role="alert">
@@ -112,8 +125,8 @@ export default function AuthScreen() {
 
           <form onSubmit={handleSubmit} noValidate>
             {isSignup && (
-              <div className="field">
-                <label htmlFor="auth-name">Name</label>
+              <div className="stitch-field">
+                <label htmlFor="auth-name">NAME</label>
                 <input
                   id="auth-name"
                   name="name"
@@ -133,14 +146,14 @@ export default function AuthScreen() {
               </div>
             )}
 
-            <div className="field">
-              <label htmlFor="auth-email">Email</label>
+            <div className="stitch-field">
+              <label htmlFor="auth-email">EMAIL ADDRESS</label>
               <input
                 id="auth-email"
                 name="email"
                 type="email"
                 autoComplete="email"
-                placeholder="you@example.com"
+                placeholder="you@krikbuzz.live"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 aria-invalid={Boolean(fieldErrors.email)}
@@ -153,8 +166,8 @@ export default function AuthScreen() {
               )}
             </div>
 
-            <div className="field">
-              <label htmlFor="auth-password">Password</label>
+            <div className="stitch-field">
+              <label htmlFor="auth-password">PASSWORD</label>
               <input
                 id="auth-password"
                 name="password"
@@ -175,21 +188,20 @@ export default function AuthScreen() {
 
             <button
               type="submit"
-              className="btn btn-primary"
-              style={{ width: '100%', marginTop: 4 }}
+              className="stitch-submit-btn"
               disabled={pending}
             >
               {pending
                 ? isSignup
-                  ? 'Creating account…'
-                  : 'Logging in…'
+                  ? 'Creating Account…'
+                  : 'Entering Match Centre…'
                 : isSignup
-                  ? 'Create account →'
-                  : 'Log in →'}
+                  ? 'Create Fan Account'
+                  : 'Enter Match Centre'}
             </button>
           </form>
-        </section>
-      </div>
+        </div>
+      </section>
     </main>
   );
 }

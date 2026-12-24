@@ -39,23 +39,66 @@ export default function LeaderboardTab({ matchId, leaderboardTick }) {
 
   if (rows.length === 0) {
     return (
-      <div className="card state-box">
-        <p>No scored predictions yet</p>
+      <div className="stitch-empty-box">
+        <div className="stitch-note-label">EMPTY STATE</div>
+        <strong>Board Opens After Over 1</strong>
+        <p className="muted-text">
+          No scores posted yet. Lock your next-over pick before the first ball leaves the hand.
+        </p>
       </div>
     );
   }
 
+  const first = rows[0];
+  const second = rows[1];
+  const third = rows[2];
+
   return (
-    <section className="card" aria-label="Prediction leaderboard">
-      <div className="table-wrap">
+    <div className="stitch-lb-wrap">
+      {rows.length >= 1 && (
+        <div className="stitch-podium">
+          {second && (
+            <div className="podium-card">
+              <div className="podium-rank">#02</div>
+              <div className="podium-name">{second.name}</div>
+              <div className="podium-pts">{second.points} PTS</div>
+              <div className="podium-sub">
+                {second.correct}/{second.predictions} correct
+              </div>
+            </div>
+          )}
+          {first && (
+            <div className="podium-card podium-first">
+              <span className="podium-leader-pill">LEADER · #01</span>
+              <div className="podium-name">{first.name}</div>
+              <div className="podium-pts">{first.points} PTS</div>
+              <div className="podium-sub">
+                {first.correct}/{first.predictions} correct
+              </div>
+            </div>
+          )}
+          {third && (
+            <div className="podium-card">
+              <div className="podium-rank">#03</div>
+              <div className="podium-name">{third.name}</div>
+              <div className="podium-pts">{third.points} PTS</div>
+              <div className="podium-sub">
+                {third.correct}/{third.predictions} correct
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="table-wrap stitch-lb-table-box">
         <table className="lb-table">
-          <caption>Top fans by prediction points</caption>
+          <caption className="sr-only">Top fans by prediction points</caption>
           <thead>
             <tr>
               <th scope="col">Rank</th>
               <th scope="col">Fan</th>
-              <th scope="col">Points</th>
-              <th scope="col">Correct</th>
+              <th scope="col" className="num">Points</th>
+              <th scope="col" className="num">Correct</th>
             </tr>
           </thead>
           <tbody>
@@ -63,34 +106,39 @@ export default function LeaderboardTab({ matchId, leaderboardTick }) {
               const isMe = user && row.userId === user.id;
               return (
                 <tr key={row.userId} className={isMe ? 'row-me' : undefined}>
-                  <td className="num">{row.rank}</td>
+                  <td className="num">{String(row.rank).padStart(2, '0')}</td>
                   <td>
                     {row.name}
-                    {isMe ? ' (you)' : ''}
+                    {isMe && <span className="you-pill">YOU</span>}
                   </td>
                   <td className="num">{row.points}</td>
-                  <td className="num">{row.correct}</td>
+                  <td className="num">
+                    {row.correct}/{row.predictions}
+                  </td>
                 </tr>
               );
             })}
             {me && !meInTop && (
               <>
                 <tr className="lb-sep">
-                  <td colSpan={4} aria-hidden="true">
-                    ···
-                  </td>
+                  <td colSpan={4} aria-hidden="true">···</td>
                 </tr>
                 <tr className="row-me">
-                  <td className="num">{me.rank}</td>
-                  <td>{me.name} (you)</td>
+                  <td className="num">{String(me.rank).padStart(2, '0')}</td>
+                  <td>
+                    {me.name}
+                    <span className="you-pill">YOU</span>
+                  </td>
                   <td className="num">{me.points}</td>
-                  <td className="num">{me.correct}</td>
+                  <td className="num">
+                    {me.correct}/{me.predictions}
+                  </td>
                 </tr>
               </>
             )}
           </tbody>
         </table>
       </div>
-    </section>
+    </div>
   );
 }
