@@ -12,6 +12,10 @@ export const pool = new pg.Pool({
   max: 10,
 });
 
+pool.on('error', (err) => {
+  console.error('Idle Postgres client error:', err.message);
+});
+
 export const query = (text, params) => pool.query(text, params);
 
 export async function withMatchLock(client, matchId) {
