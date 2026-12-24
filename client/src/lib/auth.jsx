@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { apiFetch, setUnauthorizedHandler } from './api.js';
 import { clearPwaData } from './pwa.js';
+import { disableWicketAlerts } from './push.js';
 
 const TOKEN_KEY = 'krikbuzz_token';
 const USER_KEY = 'krikbuzz_user';
@@ -127,6 +128,7 @@ export function AuthProvider({ children }) {
   }, [saveAuth]);
 
   const logout = useCallback(() => {
+    disableWicketAlerts().catch(() => {});
     clearPwaData();
     clearAuth();
   }, [clearAuth]);

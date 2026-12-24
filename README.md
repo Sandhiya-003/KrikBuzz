@@ -19,6 +19,7 @@ Real-time cricket match centre built with Node.js (ESM, Express 4, `ws`, `pg`), 
 | G2 | AI innings summary | Not built | Optional bonus not implemented |
 | G3 | Ask the match (grounded Q&A) | Done | Intent-only Gemini + keyword router + grounding check |
 | Bonus | PWA offline scorecard & catch-up | Partial | Manifest, icons, handwritten SW, offline snapshot store, stale UI & catch-up banner implemented and unit-tested; manual browser/phone Lighthouse & install checks pending (`scripts/verify-pwa.md`) |
+| Bonus | Opt-in Web Push wicket alerts | Partial | VAPID config, `push_subscriptions` table, batched sender, SW handlers, and UI switch implemented and unit-tested; real browser/Android/iOS PWA push delivery requires generated VAPID keys and HTTPS testing |
 
 ## Tech Stack
 

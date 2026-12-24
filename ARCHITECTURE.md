@@ -174,3 +174,9 @@ Already implemented today: single hub subscription per match, single `JSON.strin
 - **Client offline store (`client/src/lib/offlineStore.js`):** Stores the current cycle's balls and commentary in `localStorage` under `kb_snapshot_<matchId>` (throttled every 2s, flushed on hide/pagehide, 200 KB cap, zero tokens or user data).
 - **Stale hydration & catch-up (`client/src/lib/useMatchFeed.js`):** Hydrates immediately from localStorage as `stale: true`, displays `OFFLINE · LAST KNOWN` and disables write controls while offline (never queuing writes), keeps sessions alive on network errors (`authUnverified`) while still clearing on real `401`, and catches up via fresh snapshot (if stale or offline >30s) then WebSocket `since=lastSeq`.
 - **Logout cleanup:** Posting `CLEAR_DATA` deletes `kb-data-*` caches on logout.
+
+## 10. Opt-in Web Push (Wicket Alerts)
+
+- **Server (`server/src/push-logic.js`, `server/src/push.js`, `server/src/routes/push.js`):** Separate hub listener for `'demo'` triggers background fan-out in batches of 20 on `ball` messages with `wicket === true`. Deduplicates by monotonic `seq`, throttles per subscription (20s), deletes dead `404`/`410` subscriptions and after 5 consecutive failures, and trips a 60s breaker if >50% of the first batch fails with network errors. Supports `PUSH_DRY_RUN=true`.
+- **Privacy:** Payload contains only `{ title, body, tag, url, matchId, seq }` (names + 1-based over.ball, no scores or tokens). Private VAPID key lives strictly in env vars.
+- **Client & SW:** `PushToggle.jsx` requests permission only on explicit switch toggle, hides itself when `GET /api/push/public-key` returns `503`. iOS requires adding the PWA to the Home Screen first.

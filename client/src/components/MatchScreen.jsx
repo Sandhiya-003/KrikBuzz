@@ -14,6 +14,7 @@ import ChatTab from './ChatTab.jsx';
 import AskTab from './AskTab.jsx';
 import CelebrationPopup from './CelebrationPopup.jsx';
 import BrandLogo from './BrandLogo.jsx';
+import PushToggle from './PushToggle.jsx';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import { EmptyState, ErrorState, LoadingState } from './States.jsx';
 
@@ -184,6 +185,7 @@ export default function MatchScreen() {
 
         <div className="stitch-header-right">
           <ConnectionBadge status={connection} />
+          <PushToggle matchId="demo" isOffline={isOffline} />
           {canInstall && (
             <button type="button" className="stitch-theme-btn" onClick={promptInstall}>
               Install app

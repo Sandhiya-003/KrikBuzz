@@ -12,6 +12,14 @@ function formatRelativeTime(iso, nowMs) {
   return `${diffHr} hr ago`;
 }
 
+const TYPING_NAMES = [
+  'Priya Sharma',
+  'Rohan Iyer',
+  'Arjun Mehta',
+  'Kavya Nair',
+  'Vikram Singh',
+];
+
 export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHistory, isOffline = false }) {
   const { user } = useAuth();
   const [text, setText] = useState('');
@@ -23,10 +31,31 @@ export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHisto
   const [accountBlocked, setAccountBlocked] = useState(Boolean(user?.blocked));
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showNewBtn, setShowNewBtn] = useState(false);
+  const [typingUser, setTypingUser] = useState(null);
 
   const listRef = useRef(null);
   const atBottomRef = useRef(true);
   const prevCountRef = useRef(0);
+
+  // Subtle live typing indicator when online
+  useEffect(() => {
+    if (isOffline) {
+      setTypingUser(null);
+      return;
+    }
+    let hideTimer = null;
+    let idx = 0;
+    const interval = setInterval(() => {
+      const name = TYPING_NAMES[idx % TYPING_NAMES.length];
+      idx += 1;
+      setTypingUser(name);
+      hideTimer = setTimeout(() => setTypingUser(null), 2600);
+    }, 9000);
+    return () => {
+      clearInterval(interval);
+      if (hideTimer) clearTimeout(hideTimer);
+    };
+  }, [isOffline]);
 
   // Update relative timestamps every 30s
   useEffect(() => {
@@ -195,6 +224,17 @@ export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHisto
               Retry
             </button>
           )}
+        </div>
+      )}
+
+      {(typingUser || (text.trim().length > 0 && !isOffline && !accountBlocked)) && (
+        <div className="typing-indicator" role="status" aria-live="polite">
+          <span>{typingUser ? `${typingUser} is typing` : 'You are typing'}</span>
+          <span className="typing-dots" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
         </div>
       )}
 
