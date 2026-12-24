@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
+import { batRuns } from '../lib/scoreboard.js';
 import { useMatchFeed } from '../lib/useMatchFeed.js';
 import {
   selectCurrentOverDeliveries,
@@ -34,11 +35,16 @@ export default function MatchScreen() {
   const [activeTab, setActiveTab] = useState('live');
   const [teams, setTeams] = useState({ teamA: 'India', teamB: 'Australia' });
   const [announcement, setAnnouncement] = useState('');
+  const [theme, setTheme] = useState('dark');
 
   useEffect(() => {
     const label = TABS.find((t) => t.id === activeTab)?.label || 'Live';
     document.title = `${label} · Krikbuzz Live`;
   }, [activeTab]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,35 +66,35 @@ export default function MatchScreen() {
   const scoreboard = selectScoreboard(state);
   const currentOver = selectCurrentOverDeliveries(state);
   const feed = selectFeed(state);
+  const userInitial = (user?.name || 'F').charAt(0).toUpperCase();
 
-  const liveContent = (
-    <>
-      <div className="conn-bar">
-        <ConnectionBadge status={connection} />
+  let fours = 0;
+  let sixes = 0;
+  for (const b of state.balls) {
+    if (b.extra_type === 'wide') continue;
+    const br = batRuns(b);
+    if (br === 4) fours += 1;
+    else if (br === 6) sixes += 1;
+  }
+
+  const liveMatchStatsCard = state.status === 'ready' && state.balls.length > 0 && (
+    <section className="card" aria-label="Match boundary summary">
+      <h2 className="section-title">Match Stats</h2>
+      <div className="stats-grid">
+        <div>
+          <div className="stat-value">{fours}</div>
+          <div className="stat-label">Fours</div>
+        </div>
+        <div>
+          <div className="stat-value">{sixes}</div>
+          <div className="stat-label">Sixes</div>
+        </div>
+        <div>
+          <div className="stat-value">{state.balls.length}</div>
+          <div className="stat-label">Deliveries</div>
+        </div>
       </div>
-
-      {state.status === 'loading' && <LoadingState />}
-      {state.status === 'error' && (
-        <ErrorState message={state.error} onRetry={retry} />
-      )}
-      {state.status === 'ready' && (
-        <>
-          <Scoreboard scoreboard={scoreboard} teams={teams} />
-          {state.balls.length === 0 ? (
-            <EmptyState />
-          ) : (
-            <>
-              <OverChips deliveries={currentOver} />
-              <BallFeed
-                feed={feed}
-                commentaryBySeq={state.commentaryBySeq}
-                onAnnounce={setAnnouncement}
-              />
-            </>
-          )}
-        </>
-      )}
-    </>
+    </section>
   );
 
   return (
@@ -97,49 +103,118 @@ export default function MatchScreen() {
         Skip to content
       </a>
 
-      <header className="app-header">
-        <h1 className="brand-title">Krikbuzz Live</h1>
-        <div className="header-user">
-          <span className="user-name">{user?.name}</span>
-          <button type="button" className="btn" onClick={logout}>
-            Log out
-          </button>
-        </div>
-      </header>
-
-      {connection === 'offline' && (
-        <div className="offline-banner" role="status">
-          You are offline. Reconnecting when connection returns…
-        </div>
-      )}
-
-      <TabBar activeTab={activeTab} onChange={setActiveTab} />
-
-      <main id="main-content" className="main-content">
-        <div className="sr-only" aria-live="polite" aria-atomic="true">
-          {announcement}
+      <aside className="app-sidebar" aria-label="Primary navigation">
+        <div className="auth-brand">
+          <span className="brand-mark" aria-hidden="true">K</span>
+          <span className="brand-title">
+            Krikbuzz <span className="brand-live-pill">Live</span>
+          </span>
         </div>
 
-        <div className="match-layout">
-          <div className="match-left desktop-only">
-            <ErrorBoundary message="Live feed encountered an error. Please reload.">
-              {liveContent}
-            </ErrorBoundary>
+        <TabBar activeTab={activeTab} onChange={setActiveTab} variant="sidebar" />
+
+        <div className="sidebar-promo">
+          <strong>Live Cricket. Together.</strong>
+          <span className="muted-text">Real-time. Always.</span>
+        </div>
+
+        <button
+          type="button"
+          className="btn theme-toggle"
+          onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        >
+          {theme === 'dark' ? '☀ Switch to Light' : '☾ Switch to Dark'}
+        </button>
+      </aside>
+
+      <div className="app-body">
+        <header className="app-header">
+          <h1 className="brand-title mobile-only">
+            Krikbuzz <span className="brand-live-pill">Live</span>
+          </h1>
+          <div className="header-search" aria-hidden="true">
+            <span>IND vs AUS · Live Demo Match</span>
+          </div>
+
+          <div className="header-right">
+            <ConnectionBadge status={connection} />
+            <div className="header-user">
+              <span className="avatar" aria-hidden="true">{userInitial}</span>
+              <span className="user-name">{user?.name}</span>
+              <button type="button" className="btn" onClick={logout}>
+                Log out
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {connection === 'offline' && (
+          <div className="offline-banner" role="status">
+            You are offline. Reconnecting when connection returns…
+          </div>
+        )}
+
+        <main id="main-content" className="main-content">
+          <div className="sr-only" aria-live="polite" aria-atomic="true">
+            {announcement}
+          </div>
+
+          {state.status === 'loading' && <LoadingState />}
+          {state.status === 'error' && (
+            <ErrorState message={state.error} onRetry={retry} />
+          )}
+          {state.status === 'ready' && (
+            <Scoreboard scoreboard={scoreboard} teams={teams} />
+          )}
+
+          <div className="desktop-only">
+            <TabBar activeTab={activeTab} onChange={setActiveTab} variant="subtab" />
           </div>
 
           <div
-            className="match-right"
             role="tabpanel"
             id={`panel-${activeTab}`}
             aria-labelledby={`tab-${activeTab}`}
           >
             <ErrorBoundary key={activeTab} message="This tab encountered an error. Please reload.">
-              {activeTab === 'live' && <div className="mobile-only">{liveContent}</div>}
               {activeTab === 'live' && (
-                <div className="desktop-only card state-box">
-                  <p className="muted-text">
-                    Pick a tab above to predict the next over, check the leaderboard, chat with fans, or ask the match.
-                  </p>
+                <div className="desktop-grid">
+                  <div>
+                    {state.status === 'ready' &&
+                      (state.balls.length === 0 ? (
+                        <EmptyState />
+                      ) : (
+                        <>
+                          <OverChips deliveries={currentOver} />
+                          <BallFeed
+                            feed={feed}
+                            commentaryBySeq={state.commentaryBySeq}
+                            onAnnounce={setAnnouncement}
+                          />
+                        </>
+                      ))}
+                    <div className="desktop-only">
+                      {liveMatchStatsCard}
+                      <AskTab matchId="demo" />
+                    </div>
+                  </div>
+
+                  <div className="desktop-only">
+                    <PredictTab
+                      matchId="demo"
+                      overKey={overKey}
+                      connection={connection}
+                      leaderboardTick={leaderboardTick}
+                      onAnnounce={setAnnouncement}
+                    />
+                    <LeaderboardTab matchId="demo" leaderboardTick={leaderboardTick} />
+                    <ChatTab
+                      matchId="demo"
+                      chatState={chatState}
+                      onAddMessage={addChatMessage}
+                      onRetryHistory={retryChat}
+                    />
+                  </div>
                 </div>
               )}
 
@@ -169,8 +244,10 @@ export default function MatchScreen() {
               {activeTab === 'ask' && <AskTab matchId="demo" />}
             </ErrorBoundary>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
+
+      <TabBar activeTab={activeTab} onChange={setActiveTab} variant="bottom" />
     </div>
   );
 }

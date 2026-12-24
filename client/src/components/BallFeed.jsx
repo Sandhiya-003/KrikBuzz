@@ -43,12 +43,16 @@ export default function BallFeed({ feed, commentaryBySeq, onAnnounce }) {
 
   return (
     <section className="card" aria-label="Ball by ball feed">
+      <h2 className="section-title">Ball-by-Ball Timeline</h2>
       <ul className="feed-list">
-        {visible.map((b) => {
+        {visible.map((b, idx) => {
           const badge = eventBadge(b);
           const commentary = b.commentary || commentaryBySeq[b.seq];
           return (
-            <li key={b.seq} className="feed-item">
+            <li
+              key={b.seq}
+              className={`feed-item ${idx === 0 ? 'feed-featured' : ''}`}
+            >
               <div className="feed-top">
                 <div className="feed-left">
                   <span className="feed-over">
