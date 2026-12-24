@@ -28,7 +28,7 @@ export async function migrate() {
      ON CONFLICT (id) DO NOTHING`
   );
 
-  const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+  const { ADMIN_EMAIL, ADMIN_PASSWORD, DEMO_FAN_EMAIL, DEMO_FAN_PASSWORD } = process.env;
   if (ADMIN_EMAIL && ADMIN_PASSWORD) {
     const hash = await bcrypt.hash(ADMIN_PASSWORD, 10);
     await pool.query(
@@ -36,6 +36,16 @@ export async function migrate() {
        VALUES ($1, $2, 'Admin', 'admin')
        ON CONFLICT (email) DO UPDATE SET role = 'admin', password_hash = EXCLUDED.password_hash`,
       [ADMIN_EMAIL.toLowerCase(), hash]
+    );
+  }
+
+  if (DEMO_FAN_EMAIL && DEMO_FAN_PASSWORD) {
+    const hash = await bcrypt.hash(DEMO_FAN_PASSWORD, 10);
+    await pool.query(
+      `INSERT INTO users (email, password_hash, name, role)
+       VALUES ($1, $2, 'Demo Fan', 'fan')
+       ON CONFLICT (email) DO UPDATE SET role = 'fan', name = 'Demo Fan', password_hash = EXCLUDED.password_hash`,
+      [DEMO_FAN_EMAIL.toLowerCase().trim(), hash]
     );
   }
 }

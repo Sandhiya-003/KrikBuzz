@@ -25,6 +25,7 @@ import {
   getWsClientCount,
 } from './ws.js';
 
+const BOOT_START_MS = Date.now();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(__dirname, '../../client/dist');
 
@@ -128,7 +129,7 @@ if (process.env.NODE_ENV !== 'test' && process.env.CONTRACT_IN_PROCESS !== 'true
   await catchUpScoring('demo');
   await commentary.init({ script: buildScript(42), matchId: 'demo' });
   server.listen(PORT, () => {
-    console.log(`Krikbuzz server on :${PORT}`);
+    console.log(`Krikbuzz server on :${PORT} (startup ${Date.now() - BOOT_START_MS}ms)`);
     if (process.env.SIM_AUTOSTART !== 'false') {
       startSimulator();
     }

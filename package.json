@@ -1,6 +1,9 @@
 {
   "name": "krikbuzz-live",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "npm --prefix client install && npm --prefix client run build && npm --prefix server install",
     "start": "node server/src/index.js",
