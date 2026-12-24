@@ -21,6 +21,10 @@ function countClients() {
   return total;
 }
 
+export function getWsClientCount() {
+  return countClients();
+}
+
 function safeSend(ws, data) {
   if (ws.readyState !== WebSocket.OPEN) return false;
   if (ws.bufferedAmount > MAX_BUFFERED_BYTES) {

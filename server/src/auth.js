@@ -1,8 +1,13 @@
 import jwt from 'jsonwebtoken';
 
 const SECRET = process.env.JWT_SECRET;
-if (!SECRET && process.env.NODE_ENV !== 'test') {
-  throw new Error('JWT_SECRET is not set');
+if (process.env.NODE_ENV !== 'test') {
+  if (!SECRET) {
+    throw new Error('JWT_SECRET is not set');
+  }
+  if (SECRET === 'test-secret' || SECRET.length < 32) {
+    throw new Error('JWT_SECRET must be at least 32 characters and not the default test secret');
+  }
 }
 const secret = () => SECRET || 'test-secret';
 

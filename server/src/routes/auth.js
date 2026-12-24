@@ -2,13 +2,32 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { query } from '../db.js';
 import { signToken, requireAuth } from '../auth.js';
+import { createRateLimiter } from '../rate-limiter.js';
 
 const router = Router();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const authLimiter = createRateLimiter({
+  limit: Number(process.env.AUTH_RATE_LIMIT) || 10,
+  windowMs: 60_000,
+});
+setInterval(() => authLimiter.sweep(), 60_000).unref();
+
+function limitAuthByIp(req, res, next) {
+  const rate = authLimiter.check(req.ip || 'unknown');
+  if (!rate.allowed) {
+    res.set('Retry-After', String(Math.ceil(rate.retryAfterMs / 1000)));
+    return res.status(429).json({
+      code: 'rate_limited',
+      error: 'Too many authentication attempts. Please try again shortly.',
+      retryAfterMs: rate.retryAfterMs,
+    });
+  }
+  next();
+}
 
 const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role });
 
-router.post('/signup', async (req, res) => {
+router.post('/signup', limitAuthByIp, async (req, res) => {
   const { email, password, name } = req.body || {};
   if (typeof email !== 'string' || !EMAIL_RE.test(email)) {
     return res.status(400).json({ error: 'Valid email required' });
@@ -36,7 +55,7 @@ router.post('/signup', async (req, res) => {
   }
 });
 
-router.post('/login', async (req, res) => {
+router.post('/login', limitAuthByIp, async (req, res) => {
   const { email, password } = req.body || {};
   if (typeof email !== 'string' || typeof password !== 'string') {
     return res.status(400).json({ error: 'Email and password required' });
