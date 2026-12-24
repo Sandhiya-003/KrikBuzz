@@ -10,7 +10,7 @@ const SUGGESTIONS = [
   'How many sixes?',
 ];
 
-export default function AskTab({ matchId }) {
+export default function AskTab({ matchId, isOffline = false }) {
   const [question, setQuestion] = useState('');
   const [items, setItems] = useState([]);
   const [pending, setPending] = useState(false);
@@ -72,7 +72,8 @@ export default function AskTab({ matchId }) {
             key={s}
             type="button"
             className="btn ask-chip"
-            disabled={pending || cooldownSec > 0}
+            disabled={pending || cooldownSec > 0 || isOffline}
+            aria-describedby={isOffline ? 'ask-offline-reason' : undefined}
             onClick={() => submitQuestion(s, false)}
           >
             {s}
@@ -131,6 +132,12 @@ export default function AskTab({ matchId }) {
         </div>
       )}
 
+      {isOffline && (
+        <p id="ask-offline-reason" className="muted-text" role="status" style={{ marginBottom: 8 }}>
+          Ask the match needs a connection.
+        </p>
+      )}
+
       <form
         className="ask-form"
         onSubmit={(e) => {
@@ -145,14 +152,16 @@ export default function AskTab({ matchId }) {
           id="ask-input"
           type="text"
           maxLength={200}
-          placeholder="Ask about score, top scorer, wickets…"
+          disabled={isOffline}
+          aria-describedby={isOffline ? 'ask-offline-reason' : undefined}
+          placeholder={isOffline ? 'Ask the match needs a connection.' : 'Ask about score, top scorer, wickets…'}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
         />
         <button
           type="submit"
           className="btn btn-primary"
-          disabled={pending || !question.trim() || cooldownSec > 0}
+          disabled={isOffline || pending || !question.trim() || cooldownSec > 0}
         >
           Send
         </button>

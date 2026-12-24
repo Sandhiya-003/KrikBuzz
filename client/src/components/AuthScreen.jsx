@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth.jsx';
 import BrandLogo from './BrandLogo.jsx';
 
@@ -13,6 +13,20 @@ export default function AuthScreen() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [pending, setPending] = useState(false);
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false
+  );
+
+  useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   const isSignup = mode === 'signup';
 
@@ -117,6 +131,12 @@ export default function AuthScreen() {
               : 'Sign in to lock over predictions and join fan chat.'}
           </p>
 
+          {isOffline && (
+            <div className="offline-banner" role="status" style={{ marginBottom: 12 }}>
+              You&apos;re offline. Connect to sign in.
+            </div>
+          )}
+
           {(serverError || sessionMessage) && (
             <div className="alert-error" role="alert">
               {serverError || sessionMessage}
@@ -189,7 +209,7 @@ export default function AuthScreen() {
             <button
               type="submit"
               className="stitch-submit-btn"
-              disabled={pending}
+              disabled={pending || isOffline}
             >
               {pending
                 ? isSignup

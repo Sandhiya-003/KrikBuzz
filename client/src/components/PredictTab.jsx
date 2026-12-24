@@ -14,6 +14,7 @@ export default function PredictTab({
   connection,
   leaderboardTick,
   onAnnounce,
+  isOffline = false,
 }) {
   const [openData, setOpenData] = useState(null);
   const [openLoading, setOpenLoading] = useState(true);
@@ -148,6 +149,12 @@ export default function PredictTab({
             </div>
           )}
 
+          {isOffline && (
+            <p id="predict-offline-reason" className="muted-text" role="status" style={{ marginBottom: 8 }}>
+              Predictions need a connection.
+            </p>
+          )}
+
           {lockedBucket ? (
             <p className="locked-banner" role="status">
               Locked in: <strong>{lockedBucket}</strong> for {targetLabel}
@@ -172,7 +179,8 @@ export default function PredictTab({
                       aria-checked={checked}
                       tabIndex={checked ? 0 : -1}
                       className={`radio-btn ${checked ? 'radio-selected' : ''}`}
-                      disabled={submitting}
+                      disabled={submitting || isOffline}
+                      aria-describedby={isOffline ? 'predict-offline-reason' : undefined}
                       onClick={() => setSelected(bucket)}
                       onKeyDown={(e) => handleRadioKeyDown(e, idx)}
                     >
@@ -186,9 +194,10 @@ export default function PredictTab({
                 type="submit"
                 className="btn btn-primary"
                 style={{ width: '100%', marginTop: 12 }}
-                disabled={submitting}
+                disabled={submitting || isOffline}
+                aria-describedby={isOffline ? 'predict-offline-reason' : undefined}
               >
-                {submitting ? 'Locking in…' : 'Lock in prediction'}
+                {isOffline ? 'Offline — cannot lock in' : submitting ? 'Locking in…' : 'Lock in prediction'}
               </button>
             </form>
           )}

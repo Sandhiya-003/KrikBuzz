@@ -3,6 +3,7 @@ import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useMatchFeed } from '../lib/useMatchFeed.js';
 import { usePredictionResults } from '../lib/usePredictionResults.js';
+import { usePwa } from '../lib/pwa.js';
 import { selectFeed, selectScoreboard } from '../lib/matchReducer.js';
 import ConnectionBadge from './ConnectionBadge.jsx';
 import BroadcastBoard from './BroadcastBoard.jsx';
@@ -31,14 +32,25 @@ const MOBILE_TABS = [
   { id: 'ask', label: 'Ask' },
 ];
 
+function formatAge(savedAt, nowMs) {
+  if (!savedAt) return '';
+  const sec = Math.max(0, Math.floor((nowMs - savedAt) / 1000));
+  if (sec < 60) return 'just now';
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min} min ago`;
+  return `${Math.floor(min / 60)} hr ago`;
+}
+
 export default function MatchScreen() {
   const { user, logout } = useAuth();
+  const { updateReady, applyUpdate, canInstall, promptInstall } = usePwa();
   const {
     state,
     chatState,
     addChatMessage,
     retryChat,
     connection,
+    caughtUp,
     overKey,
     leaderboardTick,
     retry,
@@ -49,6 +61,13 @@ export default function MatchScreen() {
   const [teams, setTeams] = useState({ teamA: 'India', teamB: 'Australia' });
   const [announcement, setAnnouncement] = useState('');
   const [theme, setTheme] = useState('light');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const isOffline = connection === 'offline';
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   const { celebrationItems, dismissCelebration } = usePredictionResults({
     matchId: 'demo',
@@ -101,11 +120,18 @@ export default function MatchScreen() {
           connection={connection}
           leaderboardTick={leaderboardTick}
           onAnnounce={setAnnouncement}
+          isOffline={isOffline}
         />
       );
     }
     if (tabId === 'leaderboard') {
-      return <LeaderboardTab matchId="demo" leaderboardTick={leaderboardTick} />;
+      return (
+        <LeaderboardTab
+          matchId="demo"
+          leaderboardTick={leaderboardTick}
+          isOffline={isOffline}
+        />
+      );
     }
     if (tabId === 'chat') {
       return (
@@ -114,10 +140,11 @@ export default function MatchScreen() {
           chatState={chatState}
           onAddMessage={addChatMessage}
           onRetryHistory={retryChat}
+          isOffline={isOffline}
         />
       );
     }
-    return <AskTab matchId="demo" />;
+    return <AskTab matchId="demo" isOffline={isOffline} />;
   }
 
   return (
@@ -126,7 +153,7 @@ export default function MatchScreen() {
         Skip to content
       </a>
 
-      {celebrationItems.length > 0 && (
+      {celebrationItems.length > 0 && !state.stale && !isOffline && (
         <CelebrationPopup
           items={celebrationItems}
           matchId="demo"
@@ -136,6 +163,15 @@ export default function MatchScreen() {
             openLeaderboard();
           }}
         />
+      )}
+
+      {updateReady && (
+        <div className="pwa-update-bar" role="status">
+          <span>A new version is ready. Reload to update.</span>
+          <button type="button" className="btn btn-primary" onClick={applyUpdate}>
+            Reload
+          </button>
+        </div>
       )}
 
       <header className="stitch-header">
@@ -148,6 +184,11 @@ export default function MatchScreen() {
 
         <div className="stitch-header-right">
           <ConnectionBadge status={connection} />
+          {canInstall && (
+            <button type="button" className="stitch-theme-btn" onClick={promptInstall}>
+              Install app
+            </button>
+          )}
           <button
             type="button"
             className="stitch-theme-btn"
@@ -161,9 +202,22 @@ export default function MatchScreen() {
         </div>
       </header>
 
-      {connection === 'offline' && (
-        <div className="offline-banner" role="status">
-          You are offline. Reconnecting when connection returns…
+      {(isOffline || state.stale || caughtUp) && (
+        <div className="offline-banner" role="status" aria-live="polite">
+          {isOffline || state.stale ? (
+            <>
+              You&apos;re offline. Showing the scorecard as of{' '}
+              {state.savedAt ? new Date(state.savedAt).toLocaleTimeString() : 'last visit'}
+              {state.lastSeq ? ` (ball ${state.lastSeq})` : ''}
+              {state.savedAt ? ` · ${formatAge(state.savedAt, nowMs)}` : ''}. It will update when
+              you&apos;re back.
+            </>
+          ) : (
+            <>
+              Back online. Caught up on {caughtUp.balls}{' '}
+              {caughtUp.balls === 1 ? 'ball' : 'balls'}.
+            </>
+          )}
         </div>
       )}
 
@@ -185,6 +239,7 @@ export default function MatchScreen() {
                 balls={state.balls}
                 teams={teams}
                 cycle={state.cycle}
+                stale={state.stale || isOffline}
               />
             </div>
 

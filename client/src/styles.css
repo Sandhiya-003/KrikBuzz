@@ -550,6 +550,28 @@ button { cursor: pointer; min-height: 44px; }
   gap: 10px;
 }
 .stitch-portrait-col { min-width: 0; }
+.stitch-offline-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 3px;
+  background: #F2B632;
+  color: #14110F;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.pwa-update-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--primary);
+  color: #FFFFFF;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
 .stitch-portrait-frame {
   position: relative;
   aspect-ratio: 4 / 4.6;

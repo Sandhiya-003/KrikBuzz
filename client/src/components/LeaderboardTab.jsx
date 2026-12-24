@@ -3,13 +3,17 @@ import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ErrorState, LoadingState } from './States.jsx';
 
-export default function LeaderboardTab({ matchId, leaderboardTick }) {
+export default function LeaderboardTab({ matchId, leaderboardTick, isOffline = false }) {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const fetchLeaderboard = useCallback(async () => {
+    if (isOffline) {
+      setLoading(false);
+      return;
+    }
     setError('');
     try {
       const res = await apiFetch(`/api/matches/${encodeURIComponent(matchId)}/leaderboard`);
@@ -19,7 +23,7 @@ export default function LeaderboardTab({ matchId, leaderboardTick }) {
     } finally {
       setLoading(false);
     }
-  }, [matchId]);
+  }, [matchId, isOffline]);
 
   useEffect(() => {
     fetchLeaderboard();
@@ -29,6 +33,16 @@ export default function LeaderboardTab({ matchId, leaderboardTick }) {
     const id = setInterval(fetchLeaderboard, 30_000);
     return () => clearInterval(id);
   }, [fetchLeaderboard]);
+
+  if (isOffline) {
+    return (
+      <div className="stitch-empty-box" role="status">
+        <div className="stitch-note-label">OFFLINE</div>
+        <strong>Leaderboard needs a connection.</strong>
+        <p className="muted-text">Reconnect to view live rankings.</p>
+      </div>
+    );
+  }
 
   if (loading && !data) return <LoadingState />;
   if (error && !data) return <ErrorState message={error} onRetry={fetchLeaderboard} />;

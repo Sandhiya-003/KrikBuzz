@@ -12,7 +12,7 @@ function formatRelativeTime(iso, nowMs) {
   return `${diffHr} hr ago`;
 }
 
-export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHistory }) {
+export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHistory, isOffline = false }) {
   const { user } = useAuth();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -72,7 +72,7 @@ export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHisto
   }, [chatState.messages.length]);
 
   async function submitMessage() {
-    if (!text.trim() || sending || cooldownSec > 0 || accountBlocked) return;
+    if (!text.trim() || sending || cooldownSec > 0 || accountBlocked || isOffline) return;
     setSending(true);
     setSendError('');
     setCanRetrySend(false);
@@ -198,6 +198,12 @@ export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHisto
         </div>
       )}
 
+      {isOffline && !accountBlocked && (
+        <p id="chat-offline-reason" className="muted-text" role="status" style={{ marginBottom: 8 }}>
+          You&apos;re offline. Reconnect to chat.
+        </p>
+      )}
+
       <form
         className="chat-form"
         onSubmit={(e) => {
@@ -213,10 +219,13 @@ export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHisto
           className="chat-textarea"
           rows={2}
           maxLength={280}
-          disabled={accountBlocked}
+          disabled={accountBlocked || isOffline}
+          aria-describedby={isOffline && !accountBlocked ? 'chat-offline-reason' : undefined}
           placeholder={
             accountBlocked
               ? 'Your account is blocked from chatting.'
+              : isOffline
+              ? "You're offline. Reconnect to chat."
               : 'Say something about the match…'
           }
           value={text}
@@ -234,7 +243,7 @@ export default function ChatTab({ matchId, chatState, onAddMessage, onRetryHisto
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={accountBlocked || sending || !text.trim() || cooldownSec > 0}
+            disabled={accountBlocked || isOffline || sending || !text.trim() || cooldownSec > 0}
           >
             {accountBlocked ? 'Blocked' : sending ? 'Sending…' : 'Send'}
           </button>

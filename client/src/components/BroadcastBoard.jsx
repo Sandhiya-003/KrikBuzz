@@ -66,7 +66,7 @@ function formatChip(b) {
   return { text: String(b.runs), sr: `${b.runs} runs`, cls: '' };
 }
 
-export default function BroadcastBoard({ scoreboard, balls, teams, cycle }) {
+export default function BroadcastBoard({ scoreboard, balls, teams, cycle, stale = false }) {
   const teamA = teams?.teamA || 'India';
   const teamB = teams?.teamB || 'Australia';
   const bState = battingState(balls, teams);
@@ -136,7 +136,7 @@ export default function BroadcastBoard({ scoreboard, balls, teams, cycle }) {
   const [strap, setStrap] = useState(null);
   const lastSeqRef = useRef(null);
   useEffect(() => {
-    if (!balls || balls.length === 0) return;
+    if (stale || !balls || balls.length === 0) return;
     const latest = balls[balls.length - 1];
     if (lastSeqRef.current === null) {
       lastSeqRef.current = latest.seq;
@@ -190,12 +190,12 @@ export default function BroadcastBoard({ scoreboard, balls, teams, cycle }) {
       };
     }
 
-    if (next) {
+      if (next) {
       setStrap(next);
       const t = setTimeout(() => setStrap(null), ms);
       return () => clearTimeout(t);
     }
-  }, [balls]);
+  }, [balls, stale]);
 
   const isInn2 = bState.innings === 2;
   const batCode = bState.battingTeam.slice(0, 3).toUpperCase();
@@ -267,7 +267,7 @@ export default function BroadcastBoard({ scoreboard, balls, teams, cycle }) {
   );
 
   const centerScore = (
-    <div className={`stitch-center ${flash ? 'score-flash' : ''}`}>
+    <div className={`stitch-center ${flash && !stale ? 'score-flash' : ''}`}>
       <div className="stitch-center-eyebrow">
         {bState.battingTeam.toUpperCase()} · {isInn2 && chase ? `CHASING ${chase.target}` : '1ST INNINGS'}
       </div>
@@ -303,10 +303,14 @@ export default function BroadcastBoard({ scoreboard, balls, teams, cycle }) {
     <section className="stitch-board" aria-label={ariaLabel}>
       <div className="stitch-board-head">
         <div className="stitch-board-head-left">
-          <span className="hero-live-pill">
-            <span className="hero-live-dot pulse-dot" aria-hidden="true" />
-            LIVE
-          </span>
+          {stale ? (
+            <span className="stitch-offline-pill">OFFLINE · LAST KNOWN</span>
+          ) : (
+            <span className="hero-live-pill">
+              <span className="hero-live-dot pulse-dot" aria-hidden="true" />
+              LIVE
+            </span>
+          )}
           <span className="stitch-match-title">
             {teamA.slice(0, 3).toUpperCase()} vs {teamB.slice(0, 3).toUpperCase()} · 5-Over Demo Match
           </span>
