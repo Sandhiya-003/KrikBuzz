@@ -27,14 +27,17 @@ function formatChip(b) {
   };
 }
 
-export default function OverChips({ deliveries }) {
+export default function OverChips({ deliveries, recentOvers = [] }) {
   if (!deliveries || deliveries.length === 0) return null;
   const overNum = deliveries[0].over + 1;
+  const bowler = deliveries[deliveries.length - 1].bowler;
 
   return (
-    <section className="card" aria-label={`Current over ${overNum}`}>
+    <section className="card" aria-label={`This over: ${overNum}`}>
       <div className="over-row">
-        <span className="over-label">Over {overNum}:</span>
+        <span className="over-label">
+          Over {overNum} · {bowler}:
+        </span>
         {deliveries.map((b) => {
           const chip = formatChip(b);
           return (
@@ -45,6 +48,17 @@ export default function OverChips({ deliveries }) {
           );
         })}
       </div>
+
+      {recentOvers.length > 0 && (
+        <div className="recent-overs">
+          <span className="over-label">Recent overs:</span>
+          {recentOvers.map((o) => (
+            <span key={o.over} className="recent-over-pill">
+              Ov {o.over}: {o.runs}
+            </span>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
