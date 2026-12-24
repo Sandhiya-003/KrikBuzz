@@ -2,9 +2,16 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { apiFetch } from './api.js';
 import { initialMatchState, matchReducer, selectOverKey } from './matchReducer.js';
 import { chatReducer, initialChatState } from './chatReducer.js';
+import { flushSnapshot, loadSnapshot, saveSnapshot } from './offlineStore.js';
 
 const BASE_BACKOFF_MS = 500;
 const MAX_BACKOFF_MS = 10_000;
+const STALE_RECONNECT_MS = 30_000;
+
+export function countCaughtUpBalls(prevSeq, nextSeq) {
+  if (typeof prevSeq !== 'number' || typeof nextSeq !== 'number') return 0;
+  return Math.max(0, nextSeq - prevSeq);
+}
 
 export function useMatchFeed(matchId) {
   const [state, dispatch] = useReducer(matchReducer, initialMatchState);
@@ -12,14 +19,57 @@ export function useMatchFeed(matchId) {
   const [connection, setConnection] = useState(() =>
     typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'connecting'
   );
+  const [caughtUp, setCaughtUp] = useState(null);
 
   const lastSeqRef = useRef(0);
+  const stateRef = useRef(state);
   const backoffRef = useRef(BASE_BACKOFF_MS);
   const wsRef = useRef(null);
   const timerRef = useRef(null);
+  const caughtUpTimerRef = useRef(null);
   const unmountedRef = useRef(false);
   const snapshotLoadedRef = useRef(false);
   const wasReconnectingRef = useRef(false);
+  const offlineSinceRef = useRef(null);
+  const disconnectSeqRef = useRef(null);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  const showCaughtUp = useCallback((ballsCount) => {
+    if (ballsCount <= 0) return;
+    if (caughtUpTimerRef.current) clearTimeout(caughtUpTimerRef.current);
+    setCaughtUp({ balls: ballsCount, at: Date.now() });
+    caughtUpTimerRef.current = setTimeout(() => {
+      if (!unmountedRef.current) setCaughtUp(null);
+    }, 5000);
+  }, []);
+
+  const persistCurrent = useCallback(
+    (nextState, { force = false } = {}) => {
+      if (!nextState || nextState.balls.length === 0) return;
+      saveSnapshot(
+        matchId,
+        {
+          cycle: nextState.cycle,
+          lastSeq: nextState.lastSeq,
+          balls: nextState.balls,
+          commentaryBySeq: nextState.commentaryBySeq,
+          savedAt: Date.now(),
+        },
+        { force }
+      );
+    },
+    [matchId]
+  );
+
+  // Persist live updates (throttled)
+  useEffect(() => {
+    if (state.status === 'ready' && !state.stale && state.balls.length > 0) {
+      persistCurrent(state);
+    }
+  }, [state, persistCurrent]);
 
   const loadChatHistory = useCallback(async () => {
     dispatchChat({ type: 'loading' });
@@ -38,6 +88,7 @@ export function useMatchFeed(matchId) {
   const addChatMessage = useCallback((message) => {
     dispatchChat({ type: 'message', message });
   }, []);
+
   const clearReconnectTimer = useCallback(() => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
@@ -63,6 +114,8 @@ export function useMatchFeed(matchId) {
   const connectWs = useCallback(() => {
     if (unmountedRef.current || !snapshotLoadedRef.current) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (offlineSinceRef.current === null) offlineSinceRef.current = Date.now();
+      if (disconnectSeqRef.current === null) disconnectSeqRef.current = lastSeqRef.current;
       setConnection('offline');
       return;
     }
@@ -99,11 +152,20 @@ export function useMatchFeed(matchId) {
         lastSeqRef.current = 0;
         dispatch({ type: 'reset' });
       } else if (msg.type === 'synced') {
-        if (typeof msg.seq === 'number' && msg.seq > lastSeqRef.current) {
-          lastSeqRef.current = msg.seq;
+        const syncedSeq = typeof msg.seq === 'number' ? msg.seq : lastSeqRef.current;
+        if (syncedSeq > lastSeqRef.current) {
+          lastSeqRef.current = syncedSeq;
         }
         backoffRef.current = BASE_BACKOFF_MS;
         setConnection('live');
+
+        if (disconnectSeqRef.current !== null) {
+          const gained = countCaughtUpBalls(disconnectSeqRef.current, lastSeqRef.current);
+          showCaughtUp(gained);
+          disconnectSeqRef.current = null;
+        }
+        offlineSinceRef.current = null;
+
         const sinceComment = Math.max(0, lastSeqRef.current - 40);
         apiFetch(`/api/matches/${encodeURIComponent(matchId)}/commentary?since=${sinceComment}`)
           .then((data) => {
@@ -136,8 +198,12 @@ export function useMatchFeed(matchId) {
         return;
       }
 
+      if (offlineSinceRef.current === null) offlineSinceRef.current = Date.now();
+      if (disconnectSeqRef.current === null) disconnectSeqRef.current = lastSeqRef.current;
+
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         setConnection('offline');
+        dispatch({ type: 'mark_stale' });
         return;
       }
 
@@ -152,35 +218,119 @@ export function useMatchFeed(matchId) {
         connectWs();
       }, delay);
     };
-  }, [matchId, clearReconnectTimer, closeSocketSilently]);
+  }, [matchId, clearReconnectTimer, closeSocketSilently, loadChatHistory, showCaughtUp]);
+
+  const scheduleSnapshotRetry = useCallback(
+    (retryFn) => {
+      clearReconnectTimer();
+      const jitter = Math.floor(Math.random() * 250);
+      const delay = Math.min(backoffRef.current, MAX_BACKOFF_MS) + jitter;
+      backoffRef.current = Math.min(backoffRef.current * 2, MAX_BACKOFF_MS);
+      timerRef.current = setTimeout(() => {
+        if (!unmountedRef.current) retryFn();
+      }, delay);
+    },
+    [clearReconnectTimer]
+  );
 
   const loadSnapshotAndConnect = useCallback(async () => {
-    snapshotLoadedRef.current = false;
     clearReconnectTimer();
     closeSocketSilently();
-    dispatch({ type: 'loading' });
-    setConnection(
-      typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'connecting'
-    );
+
+    // Hydrate from local offline store immediately if we have nothing yet
+    const hasCurrent = stateRef.current.status === 'ready' && stateRef.current.balls.length > 0;
+    if (!hasCurrent) {
+      const stored = loadSnapshot(matchId);
+      if (stored && stored.balls.length > 0) {
+        lastSeqRef.current = stored.lastSeq ?? 0;
+        if (disconnectSeqRef.current === null) {
+          disconnectSeqRef.current = stored.lastSeq ?? 0;
+        }
+        dispatch({
+          type: 'snapshot',
+          cycle: stored.cycle,
+          lastSeq: stored.lastSeq,
+          balls: stored.balls,
+          commentaryBySeq: stored.commentaryBySeq,
+          stale: true,
+          savedAt: stored.savedAt,
+        });
+      } else {
+        dispatch({ type: 'loading' });
+      }
+    }
+
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    setConnection(isOffline ? 'offline' : 'connecting');
 
     try {
       const snap = await apiFetch(`/api/matches/${encodeURIComponent(matchId)}/snapshot`);
       if (unmountedRef.current) return;
-      lastSeqRef.current = snap.lastSeq ?? 0;
+
+      if (snap._fromCache) {
+        const cacheTime = snap._cacheDate ? Date.parse(snap._cacheDate) : Date.now();
+        lastSeqRef.current = snap.lastSeq ?? 0;
+        if (disconnectSeqRef.current === null) disconnectSeqRef.current = lastSeqRef.current;
+        dispatch({
+          type: 'snapshot',
+          cycle: snap.cycle,
+          lastSeq: snap.lastSeq,
+          balls: snap.balls,
+          stale: true,
+          savedAt: Number.isNaN(cacheTime) ? Date.now() : cacheTime,
+        });
+        setConnection('offline');
+        scheduleSnapshotRetry(loadSnapshotAndConnect);
+        return;
+      }
+
+      const prevSeq = disconnectSeqRef.current;
+      const nextSeq = snap.lastSeq ?? 0;
+      lastSeqRef.current = nextSeq;
+      backoffRef.current = BASE_BACKOFF_MS;
+      snapshotLoadedRef.current = true;
       dispatch({
         type: 'snapshot',
         cycle: snap.cycle,
-        lastSeq: snap.lastSeq,
+        lastSeq: nextSeq,
         balls: snap.balls,
+        stale: false,
+        savedAt: Date.now(),
       });
-      snapshotLoadedRef.current = true;
+      saveSnapshot(
+        matchId,
+        {
+          cycle: snap.cycle,
+          lastSeq: nextSeq,
+          balls: snap.balls || [],
+          commentaryBySeq: stateRef.current.commentaryBySeq,
+          savedAt: Date.now(),
+        },
+        { force: true }
+      );
+      if (prevSeq !== null) {
+        const gained = countCaughtUpBalls(prevSeq, nextSeq);
+        if (gained > 0) {
+          showCaughtUp(gained);
+          disconnectSeqRef.current = null;
+        }
+      }
       connectWs();
     } catch (err) {
       if (unmountedRef.current) return;
-      dispatch({ type: 'error', error: err.message || 'Failed to load match' });
+      const hasAnyData =
+        stateRef.current.status === 'ready' && stateRef.current.balls.length > 0;
+      if (!hasAnyData) {
+        dispatch({ type: 'error', error: err.message || 'Failed to load match' });
+      } else {
+        dispatch({ type: 'mark_stale' });
+      }
+      if (offlineSinceRef.current === null) offlineSinceRef.current = Date.now();
+      if (disconnectSeqRef.current === null) disconnectSeqRef.current = lastSeqRef.current;
       setConnection('offline');
+      scheduleSnapshotRetry(loadSnapshotAndConnect);
     }
-  }, [matchId, clearReconnectTimer, closeSocketSilently, connectWs]);
+  }, [matchId, clearReconnectTimer, closeSocketSilently, connectWs, scheduleSnapshotRetry, showCaughtUp]);
 
   useEffect(() => {
     unmountedRef.current = false;
@@ -189,22 +339,38 @@ export function useMatchFeed(matchId) {
 
     const handleOnline = () => {
       backoffRef.current = BASE_BACKOFF_MS;
-      if (snapshotLoadedRef.current) {
-        connectWs();
-      } else {
+      const offlineForMs = offlineSinceRef.current ? Date.now() - offlineSinceRef.current : 0;
+      if (!snapshotLoadedRef.current || stateRef.current.stale || offlineForMs > STALE_RECONNECT_MS) {
         loadSnapshotAndConnect();
-    loadChatHistory();
+        loadChatHistory();
+      } else {
+        connectWs();
       }
     };
 
     const handleOffline = () => {
       clearReconnectTimer();
       closeSocketSilently();
+      if (offlineSinceRef.current === null) offlineSinceRef.current = Date.now();
+      if (disconnectSeqRef.current === null) disconnectSeqRef.current = lastSeqRef.current;
       setConnection('offline');
+      if (stateRef.current.status === 'ready') {
+        dispatch({ type: 'mark_stale' });
+      }
+      flushSnapshot(matchId);
     };
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible' && snapshotLoadedRef.current) {
+      if (document.visibilityState === 'hidden') {
+        flushSnapshot(matchId);
+        return;
+      }
+      if (document.visibilityState === 'visible') {
+        if (!snapshotLoadedRef.current || stateRef.current.stale) {
+          backoffRef.current = BASE_BACKOFF_MS;
+          loadSnapshotAndConnect();
+          return;
+        }
         const ws = wsRef.current;
         if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
           backoffRef.current = BASE_BACKOFF_MS;
@@ -213,19 +379,25 @@ export function useMatchFeed(matchId) {
       }
     };
 
+    const handlePageHide = () => flushSnapshot(matchId);
+
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
 
     return () => {
       unmountedRef.current = true;
       clearReconnectTimer();
+      if (caughtUpTimerRef.current) clearTimeout(caughtUpTimerRef.current);
       closeSocketSilently();
+      flushSnapshot(matchId);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
     };
-  }, [loadSnapshotAndConnect, loadChatHistory, connectWs, clearReconnectTimer, closeSocketSilently]);
+  }, [matchId, loadSnapshotAndConnect, loadChatHistory, connectWs, clearReconnectTimer, closeSocketSilently]);
 
   return {
     state,
@@ -233,6 +405,7 @@ export function useMatchFeed(matchId) {
     addChatMessage,
     retryChat: loadChatHistory,
     connection,
+    caughtUp,
     overKey: selectOverKey(state),
     leaderboardTick: state.leaderboardTick,
     retry: loadSnapshotAndConnect,

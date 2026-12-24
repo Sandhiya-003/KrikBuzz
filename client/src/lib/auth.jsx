@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { apiFetch, setUnauthorizedHandler } from './api.js';
+import { clearPwaData } from './pwa.js';
 
 const TOKEN_KEY = 'krikbuzz_token';
 const USER_KEY = 'krikbuzz_user';
@@ -35,6 +36,7 @@ export function AuthProvider({ children }) {
     }
   });
   const [checking, setChecking] = useState(() => Boolean(readStorage(TOKEN_KEY)));
+  const [authUnverified, setAuthUnverified] = useState(false);
   const [sessionMessage, setSessionMessage] = useState('');
 
   const clearAuth = useCallback((msg = '') => {
@@ -42,6 +44,7 @@ export function AuthProvider({ children }) {
     writeStorage(USER_KEY, null);
     setToken(null);
     setUser(null);
+    setAuthUnverified(false);
     setSessionMessage(msg);
   }, []);
 
@@ -50,6 +53,7 @@ export function AuthProvider({ children }) {
     writeStorage(USER_KEY, JSON.stringify(nextUser));
     setToken(nextToken);
     setUser(nextUser);
+    setAuthUnverified(false);
     setSessionMessage('');
   }, []);
 
@@ -60,30 +64,49 @@ export function AuthProvider({ children }) {
     return () => setUnauthorizedHandler(null);
   }, [clearAuth]);
 
+  const verifySession = useCallback(
+    (activeToken) => {
+      if (!activeToken) return;
+      apiFetch('/api/auth/me')
+        .then((data) => {
+          if (data.user) {
+            saveAuth(activeToken, data.user);
+          }
+        })
+        .catch((err) => {
+          if (err.status === 401) {
+            clearAuth('Your session expired. Please sign in again.');
+          } else {
+            // Network/offline error: keep session and verify later when online.
+            setAuthUnverified(true);
+          }
+        })
+        .finally(() => {
+          setChecking(false);
+        });
+    },
+    [saveAuth, clearAuth]
+  );
+
   useEffect(() => {
     if (!token) {
       setChecking(false);
       return;
     }
-    let cancelled = false;
-    apiFetch('/api/auth/me')
-      .then((data) => {
-        if (!cancelled && data.user) {
-          saveAuth(token, data.user);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled && err.status === 401) {
-          clearAuth();
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setChecking(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [token, saveAuth, clearAuth]);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setAuthUnverified(true);
+      setChecking(false);
+      return;
+    }
+    verifySession(token);
+  }, [token, verifySession]);
+
+  useEffect(() => {
+    if (!authUnverified || !token) return;
+    const onOnline = () => verifySession(token);
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [authUnverified, token, verifySession]);
 
   const login = useCallback(async (email, password) => {
     const data = await apiFetch('/api/auth/login', {
@@ -104,11 +127,14 @@ export function AuthProvider({ children }) {
   }, [saveAuth]);
 
   const logout = useCallback(() => {
+    clearPwaData();
     clearAuth();
   }, [clearAuth]);
 
   return (
-    <AuthContext.Provider value={{ user, token, checking, sessionMessage, login, signup, logout }}>
+    <AuthContext.Provider
+      value={{ user, token, checking, authUnverified, sessionMessage, login, signup, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );

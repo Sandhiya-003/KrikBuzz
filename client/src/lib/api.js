@@ -44,5 +44,9 @@ export async function apiFetch(path, options = {}) {
     if (typeof data.blocked === 'boolean') err.blocked = data.blocked;
     throw err;
   }
+  if (res.headers?.get?.('X-KB-From-Cache') === '1' && data && typeof data === 'object') {
+    data._fromCache = true;
+    data._cacheDate = res.headers.get('Date') || null;
+  }
   return data;
 }

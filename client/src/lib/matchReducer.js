@@ -8,6 +8,8 @@ export const initialMatchState = {
   balls: [],
   commentaryBySeq: {},
   leaderboardTick: 0,
+  stale: false,
+  savedAt: null,
 };
 
 function sortUniqueBalls(balls) {
@@ -41,8 +43,20 @@ export function matchReducer(state, action) {
         cycle: action.cycle ?? 1,
         lastSeq,
         balls,
+        commentaryBySeq: action.commentaryBySeq
+          ? { ...state.commentaryBySeq, ...action.commentaryBySeq }
+          : state.commentaryBySeq,
+        stale: Boolean(action.stale),
+        savedAt: typeof action.savedAt === 'number' ? action.savedAt : Date.now(),
       };
     }
+
+    case 'mark_stale':
+      return {
+        ...state,
+        stale: true,
+        savedAt: typeof action.savedAt === 'number' ? action.savedAt : state.savedAt,
+      };
 
     case 'ball': {
       const ball = action.ball;
