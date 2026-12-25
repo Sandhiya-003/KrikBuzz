@@ -35,7 +35,11 @@ export async function apiFetch(path, options = {}) {
     if (res.status === 401 && token && onUnauthorized) {
       onUnauthorized();
     }
-    const err = new Error(data.error || `Request failed (${res.status})`);
+    const fallback =
+      res.status === 405 && !API_BASE && path.startsWith('/api/')
+        ? 'Backend API is not connected to this deployment yet. Deploy /server and set VITE_API_BASE.'
+        : `Request failed (${res.status})`;
+    const err = new Error(data.error || fallback);
     err.status = res.status;
     if (typeof data.code === 'string') err.code = data.code;
     if (typeof data.retryAfterMs === 'number') {
