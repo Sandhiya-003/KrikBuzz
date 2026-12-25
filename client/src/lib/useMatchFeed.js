@@ -125,7 +125,8 @@ export function useMatchFeed(matchId) {
     setConnection((prev) => (prev === 'live' || prev === 'reconnecting' ? 'reconnecting' : 'connecting'));
 
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${proto}//${window.location.host}/ws?matchId=${encodeURIComponent(matchId)}&since=${lastSeqRef.current}`;
+    const wsBase = (import.meta.env.VITE_WS_BASE || `${proto}//${window.location.host}`).replace(/\/+$/, '');
+    const url = `${wsBase}/ws?matchId=${encodeURIComponent(matchId)}&since=${lastSeqRef.current}`;
     const ws = new WebSocket(url);
     wsRef.current = ws;
 

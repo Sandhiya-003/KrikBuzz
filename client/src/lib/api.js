@@ -1,4 +1,5 @@
 const TOKEN_KEY = 'krikbuzz_token';
+const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '');
 
 let onUnauthorized = null;
 export function setUnauthorizedHandler(fn) {
@@ -23,7 +24,8 @@ export async function apiFetch(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, {
+  const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
+  const res = await fetch(url, {
     ...options,
     headers,
   });
