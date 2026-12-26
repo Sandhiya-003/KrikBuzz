@@ -1,4 +1,4 @@
-import { pool, query, withMatchLock } from './db.js';
+import { pool, query, withMatchLock, isRetryableDbError, withTimeout } from './db.js';
 import { isLegal } from './scoreboard.js';
 import { buildScript } from './simulator-script.js';
 import { scoreOver } from './predictions-scoring.js';
@@ -72,6 +72,8 @@ export function createSimulator({
   getBallIntervalMs = () => process.env.BALL_INTERVAL_MS,
   clampBallInterval = process.env.NODE_ENV !== 'test',
   getIdlePauseMs = () => parseIdlePauseMs(process.env.IDLE_PAUSE_MS),
+  dbTimeoutMs = 6_000,
+  retryBackoffMs = 100,
 } = {}) {
   let initialized = false;
   let lastSeq = 0;
@@ -148,59 +150,101 @@ export function createSimulator({
     initialized = true;
   }
 
+  async function insertBallTx(matchId, nextSeq, deliveryPosition, delivery, cachedCommentary) {
+    const client = await poolImpl.connect();
+    let releaseErr = null;
+    try {
+      await client.query('BEGIN');
+      await withMatchLockFn(client, matchId);
+
+      const { rows } = await client.query(
+        `INSERT INTO balls
+           (match_id, seq, cycle, innings, over, ball, runs, extra_type, wicket, batter, bowler, commentary)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         RETURNING *`,
+        [
+          matchId,
+          nextSeq,
+          cycle,
+          delivery.innings,
+          delivery.over,
+          delivery.ball,
+          delivery.runs,
+          delivery.extra_type,
+          delivery.wicket,
+          delivery.batter,
+          delivery.bowler,
+          cachedCommentary,
+        ]
+      );
+      const insertedRow = rows[0];
+
+      if (deliveryPosition + 1 >= script.length) {
+        await client.query('DELETE FROM balls WHERE match_id = $1 AND cycle < $2', [
+          matchId,
+          cycle - 50,
+        ]);
+      }
+
+      await client.query('COMMIT');
+      return insertedRow;
+    } catch (err) {
+      releaseErr = err;
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release(isRetryableDbError(releaseErr) ? releaseErr : undefined);
+    }
+  }
+
   function bowlNext(matchId = DEFAULT_MATCH_ID) {
     return withMutex(async () => {
-      if (!initialized) {
-        await recoverState(matchId);
-      }
-
-      const deliveryPosition = position;
-      const delivery = script[deliveryPosition];
-      const nextSeq = lastSeq + 1;
-      const cachedCommentary = commentaryImpl.lookup(deliveryPosition, delivery);
+      let deliveryPosition;
+      let delivery;
+      let nextSeq;
+      let cachedCommentary;
       let insertedRow;
 
-      const client = await poolImpl.connect();
-      try {
-        await client.query('BEGIN');
-        await withMatchLockFn(client, matchId);
-
-        const { rows } = await client.query(
-          `INSERT INTO balls
-             (match_id, seq, cycle, innings, over, ball, runs, extra_type, wicket, batter, bowler, commentary)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-           RETURNING *`,
-          [
-            matchId,
-            nextSeq,
-            cycle,
-            delivery.innings,
-            delivery.over,
-            delivery.ball,
-            delivery.runs,
-            delivery.extra_type,
-            delivery.wicket,
-            delivery.batter,
-            delivery.bowler,
-            cachedCommentary,
-          ]
-        );
-        insertedRow = rows[0];
-
-        if (deliveryPosition + 1 >= script.length) {
-          await client.query('DELETE FROM balls WHERE match_id = $1 AND cycle < $2', [
-            matchId,
-            cycle - 50,
-          ]);
+      const doDbWork = async () => {
+        if (!initialized) {
+          await recoverState(matchId);
         }
 
-        await client.query('COMMIT');
-      } catch (err) {
-        await client.query('ROLLBACK').catch(() => {});
-        throw err;
-      } finally {
-        client.release();
-      }
+        deliveryPosition = position;
+        delivery = script[deliveryPosition];
+        nextSeq = lastSeq + 1;
+        cachedCommentary = commentaryImpl.lookup(deliveryPosition, delivery);
+
+        for (let attempt = 0; attempt <= 1; attempt++) {
+          try {
+            return await insertBallTx(
+              matchId,
+              nextSeq,
+              deliveryPosition,
+              delivery,
+              cachedCommentary
+            );
+          } catch (err) {
+            // If a retry hits UNIQUE(match_id, seq), the first insert committed before socket drop
+            if (attempt > 0 && err?.code === '23505') {
+              const { rows } = await queryFn(
+                'SELECT * FROM balls WHERE match_id = $1 AND seq = $2',
+                [matchId, nextSeq]
+              );
+              if (rows[0]) return rows[0];
+            }
+            if (attempt === 0 && isRetryableDbError(err)) {
+              if (retryBackoffMs > 0) {
+                await new Promise((r) => setTimeout(r, retryBackoffMs));
+              }
+              continue;
+            }
+            throw err;
+          }
+        }
+      };
+
+      insertedRow = await withTimeout(doDbWork(), dbTimeoutMs, 'simulator DB work');
 
       // Advance in-memory state only after COMMIT succeeds
       lastSeq = nextSeq;
