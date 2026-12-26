@@ -83,6 +83,7 @@ export function createSimulator({
   let lastActivityAt = now();
   let timer = null;
   let nextTargetAt = null;
+  let lastBallAt = null;
   let clampedWarningLogged = false;
   let mutex = Promise.resolve();
 
@@ -116,6 +117,7 @@ export function createSimulator({
     if (paused) return;
     paused = true;
     nextTargetAt = null;
+    lastBallAt = null;
     if (timer) {
       clearTimer(timer);
       timer = null;
@@ -244,11 +246,24 @@ export function createSimulator({
     }
 
     const interval = getEffectiveBallIntervalMs(false);
+    const minGap = Math.floor(interval * 0.8);
     const currentNow = now();
-    if (nextTargetAt === null) {
+
+    // Never catch up missed ticks: reset target if uninitialized or stale in the past
+    if (nextTargetAt === null || currentNow - nextTargetAt > interval) {
       nextTargetAt = currentNow + interval;
     }
-    const delay = Math.max(0, nextTargetAt - currentNow);
+
+    let delay = nextTargetAt - currentNow;
+    if (delay < 0) {
+      nextTargetAt = currentNow + interval;
+      delay = interval;
+    }
+
+    if (lastBallAt !== null && currentNow + delay < lastBallAt + minGap) {
+      nextTargetAt = lastBallAt + minGap;
+      delay = Math.max(0, nextTargetAt - currentNow);
+    }
 
     timer = setTimer(async () => {
       timer = null;
@@ -258,8 +273,17 @@ export function createSimulator({
         return;
       }
 
-      // Schedule from the previous target time so work duration does not cause drift
-      nextTargetAt = Math.max(now(), (nextTargetAt ?? now()) + interval);
+      const tickStart = now();
+      // Guard against late wake-ups or stale targets causing a burst
+      if (nextTargetAt === null || tickStart - nextTargetAt > interval) {
+        nextTargetAt = tickStart + interval;
+      } else {
+        nextTargetAt += interval;
+      }
+      if (nextTargetAt < tickStart + minGap) {
+        nextTargetAt = tickStart + minGap;
+      }
+      lastBallAt = tickStart;
 
       try {
         await bowlNext(DEFAULT_MATCH_ID);
@@ -277,6 +301,7 @@ export function createSimulator({
       paused = false;
       initialized = false;
       nextTargetAt = null;
+      lastBallAt = null;
       scheduleNext();
     }
   }
@@ -287,6 +312,7 @@ export function createSimulator({
     paused = false;
     lastActivityAt = now();
     nextTargetAt = null;
+    lastBallAt = null;
     getEffectiveBallIntervalMs(true);
     scheduleNext();
   }
@@ -295,6 +321,7 @@ export function createSimulator({
     running = false;
     paused = false;
     nextTargetAt = null;
+    lastBallAt = null;
     if (timer) {
       clearTimer(timer);
       timer = null;

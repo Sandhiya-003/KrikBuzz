@@ -167,4 +167,100 @@ describe('simulator interval guard and pacing', () => {
       assert.ok(gap <= 3000);
     }
   });
+
+  it('produces exactly one ball per interval after resuming from a 10-minute pause', async () => {
+    const clock = createFakeClock(0);
+    const db = createFakeDb();
+    const bowlTimes = [];
+
+    const sim = createSimulator({
+      poolImpl: db.poolImpl,
+      queryFn: db.queryFn,
+      withMatchLockFn: db.withMatchLockFn,
+      script: bigEventScript,
+      scoreOverFn: async () => {},
+      commentaryImpl: { lookup: () => 'ok', onBallPublishedWithoutCommentary: () => {}, onCycleComplete: () => {} },
+      hubImpl: { publish: (_m, msg) => bowlTimes.push({ seq: msg.seq, at: clock.now() }) },
+      now: clock.now,
+      setTimer: clock.setTimer,
+      clearTimer: clock.clearTimer,
+      logFn: () => {},
+      getBallIntervalMs: () => '2500',
+      clampBallInterval: true,
+      getIdlePauseMs: () => 15_000,
+    });
+
+    sim.start();
+    // Bowls at 2.5, 5, 7.5, 10, 12.5s; pauses at 15s
+    await clock.advanceBy(15_000);
+    assert.equal(sim.isPaused(), true);
+    const countBeforePause = bowlTimes.length;
+    assert.equal(countBeforePause, 5);
+
+    // Stay paused for 10 minutes
+    await clock.advanceBy(600_000);
+    assert.equal(bowlTimes.length, countBeforePause);
+
+    // Resume and observe 10 seconds -> exactly 4 balls at 2500ms intervals
+    sim.recordActivity();
+    await clock.advanceBy(10_000);
+    sim.stop();
+
+    const afterResume = bowlTimes.slice(countBeforePause);
+    assert.equal(afterResume.length, 4);
+    for (let i = 1; i < afterResume.length; i++) {
+      const gap = afterResume[i].at - afterResume[i - 1].at;
+      assert.ok(gap >= 2500 * 0.8, `gap ${gap}ms < 80% of interval`);
+      assert.ok(gap <= 3000, `gap ${gap}ms > 3000ms`);
+    }
+  });
+
+  it('produces no burst after a 5-second stall and keeps normal gaps within [80%, 3000ms]', async () => {
+    const clock = createFakeClock(0);
+    const db = createFakeDb();
+    const bowlTimes = [];
+    let stalledOnce = false;
+
+    const sim = createSimulator({
+      poolImpl: db.poolImpl,
+      queryFn: db.queryFn,
+      withMatchLockFn: db.withMatchLockFn,
+      script: bigEventScript,
+      scoreOverFn: async () => {},
+      commentaryImpl: { lookup: () => 'ok', onBallPublishedWithoutCommentary: () => {}, onCycleComplete: () => {} },
+      hubImpl: {
+        publish: (_m, msg) => {
+          bowlTimes.push({ seq: msg.seq, at: clock.now() });
+          if (!stalledOnce) {
+            stalledOnce = true;
+            // Simulate a 5-second DB/network stall right after ball 1
+            clock.advanceClockOnly(5_000);
+          }
+        },
+      },
+      now: clock.now,
+      setTimer: clock.setTimer,
+      clearTimer: clock.clearTimer,
+      getBallIntervalMs: () => '2500',
+      clampBallInterval: true,
+      getIdlePauseMs: () => 0,
+    });
+
+    sim.start();
+    // Ball 1 at t=2500 (stalls to t=7500), then should NOT burst at 7500:
+    // ball 2 at t=10000, ball 3 at t=12500, ball 4 at t=15000
+    await clock.advanceBy(15_000);
+    sim.stop();
+
+    assert.equal(bowlTimes.length, 4);
+    // Gap after stall should be stall(5000) + interval(2500) = 7500 (never a burst < 2000)
+    assert.equal(bowlTimes[1].at - bowlTimes[0].at, 7500);
+    for (let i = 1; i < bowlTimes.length; i++) {
+      const gap = bowlTimes[i].at - bowlTimes[i - 1].at;
+      assert.ok(gap >= 2500 * 0.8, `gap ${gap}ms < 80% of interval`);
+      if (i >= 2) {
+        assert.ok(gap <= 3000, `gap ${gap}ms > 3000ms`);
+      }
+    }
+  });
 });
