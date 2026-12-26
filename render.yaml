@@ -37,6 +37,8 @@ services:
         sync: false
       - key: COMMENTARY_ENABLED
         value: "true"
+      - key: BALL_INTERVAL_MS
+        value: "2500"
       - key: MAX_WS_CLIENTS
         value: "5000"
       - key: IDLE_PAUSE_MS

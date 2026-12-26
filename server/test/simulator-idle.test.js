@@ -178,7 +178,7 @@ describe('simulator idle pause', () => {
         throw new Error(String(m));
       },
       getBallIntervalMs: () => 5_000,
-      getBigEventIntervalMs: () => 5_000,
+      clampBallInterval: false,
       getIdlePauseMs: () => 12_000,
     });
 
@@ -222,7 +222,7 @@ describe('simulator idle pause', () => {
       clearTimer: clock.clearTimer,
       logFn: () => {},
       getBallIntervalMs: () => 7_000,
-      getBigEventIntervalMs: () => 10_000,
+      clampBallInterval: false,
       getIdlePauseMs: () => 10_000,
     });
 
@@ -262,7 +262,7 @@ describe('simulator idle pause', () => {
       clearTimer: clock.clearTimer,
       logFn: () => {},
       getBallIntervalMs: () => 5_000,
-      getBigEventIntervalMs: () => 5_000,
+      clampBallInterval: false,
       getIdlePauseMs: () => 12_000,
     });
 
@@ -315,7 +315,7 @@ describe('simulator idle pause', () => {
       clearTimer: clock.clearTimer,
       logFn: (m) => logs.push(m),
       getBallIntervalMs: () => 5_000,
-      getBigEventIntervalMs: () => 5_000,
+      clampBallInterval: false,
       getIdlePauseMs: () => 0,
     });
 

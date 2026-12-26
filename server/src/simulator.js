@@ -6,6 +6,8 @@ import commentary from './commentary.js';
 import hub from './hub.js';
 
 const DEFAULT_MATCH_ID = 'demo';
+const DEFAULT_BALL_INTERVAL_MS = 2500;
+const MAX_BALL_INTERVAL_MS = 3000;
 const DEFAULT_IDLE_PAUSE_MS = 600_000;
 const defaultScript = buildScript(42);
 
@@ -28,6 +30,24 @@ export function toBallMessage(row) {
   };
 }
 
+export function resolveBallIntervalMs(
+  raw,
+  { clamp = process.env.NODE_ENV !== 'test', warnFn = console.warn, shouldWarn = false } = {}
+) {
+  if (raw === undefined || raw === null || raw === '') return DEFAULT_BALL_INTERVAL_MS;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return DEFAULT_BALL_INTERVAL_MS;
+  if (n > MAX_BALL_INTERVAL_MS && clamp) {
+    if (shouldWarn) {
+      warnFn(
+        `BALL_INTERVAL_MS=${n} exceeds ${MAX_BALL_INTERVAL_MS}ms; clamping to ${MAX_BALL_INTERVAL_MS}ms`
+      );
+    }
+    return MAX_BALL_INTERVAL_MS;
+  }
+  return n;
+}
+
 function parseIdlePauseMs(raw) {
   if (raw === undefined || raw === null || raw === '') return DEFAULT_IDLE_PAUSE_MS;
   const n = Number(raw);
@@ -47,9 +67,10 @@ export function createSimulator({
   setTimer = setTimeout,
   clearTimer = clearTimeout,
   logFn = console.log,
+  warnFn = console.warn,
   errorFn = console.error,
-  getBallIntervalMs = () => Number(process.env.BALL_INTERVAL_MS) || 7000,
-  getBigEventIntervalMs = () => Number(process.env.BIG_EVENT_INTERVAL_MS) || 10_000,
+  getBallIntervalMs = () => process.env.BALL_INTERVAL_MS,
+  clampBallInterval = process.env.NODE_ENV !== 'test',
   getIdlePauseMs = () => parseIdlePauseMs(process.env.IDLE_PAUSE_MS),
 } = {}) {
   let initialized = false;
@@ -61,7 +82,23 @@ export function createSimulator({
   let paused = false;
   let lastActivityAt = now();
   let timer = null;
+  let nextTargetAt = null;
+  let clampedWarningLogged = false;
   let mutex = Promise.resolve();
+
+  function getEffectiveBallIntervalMs(allowWarn = false) {
+    const raw = getBallIntervalMs();
+    const shouldWarn = allowWarn && !clampedWarningLogged;
+    const resolved = resolveBallIntervalMs(raw, {
+      clamp: clampBallInterval,
+      warnFn: (msg) => {
+        clampedWarningLogged = true;
+        warnFn(msg);
+      },
+      shouldWarn,
+    });
+    return resolved;
+  }
 
   function withMutex(fn) {
     const next = mutex.then(fn, fn);
@@ -78,6 +115,7 @@ export function createSimulator({
   function pause() {
     if (paused) return;
     paused = true;
+    nextTargetAt = null;
     if (timer) {
       clearTimer(timer);
       timer = null;
@@ -198,22 +236,19 @@ export function createSimulator({
     });
   }
 
-  function isBigEvent(msg) {
-    if (!msg) return false;
-    return Boolean(msg.wicket) || ((msg.runs === 4 || msg.runs === 6) && !msg.extra_type);
-  }
-
-  function scheduleNext(lastBall = null) {
+  function scheduleNext() {
     if (!running || paused) return;
     if (isIdle()) {
       pause();
       return;
     }
 
-    const baseInterval = getBallIntervalMs();
-    const interval = isBigEvent(lastBall)
-      ? Math.max(baseInterval, getBigEventIntervalMs())
-      : baseInterval;
+    const interval = getEffectiveBallIntervalMs(false);
+    const currentNow = now();
+    if (nextTargetAt === null) {
+      nextTargetAt = currentNow + interval;
+    }
+    const delay = Math.max(0, nextTargetAt - currentNow);
 
     timer = setTimer(async () => {
       timer = null;
@@ -223,15 +258,17 @@ export function createSimulator({
         return;
       }
 
-      let bowled = null;
+      // Schedule from the previous target time so work duration does not cause drift
+      nextTargetAt = Math.max(now(), (nextTargetAt ?? now()) + interval);
+
       try {
-        bowled = await bowlNext(DEFAULT_MATCH_ID);
+        await bowlNext(DEFAULT_MATCH_ID);
       } catch (err) {
         errorFn('Simulator tick error:', err);
       } finally {
-        scheduleNext(bowled);
+        scheduleNext();
       }
-    }, interval);
+    }, delay);
   }
 
   function recordActivity() {
@@ -239,6 +276,7 @@ export function createSimulator({
     if (running && paused) {
       paused = false;
       initialized = false;
+      nextTargetAt = null;
       scheduleNext();
     }
   }
@@ -248,12 +286,15 @@ export function createSimulator({
     running = true;
     paused = false;
     lastActivityAt = now();
+    nextTargetAt = null;
+    getEffectiveBallIntervalMs(true);
     scheduleNext();
   }
 
   function stop() {
     running = false;
     paused = false;
+    nextTargetAt = null;
     if (timer) {
       clearTimer(timer);
       timer = null;
@@ -278,6 +319,7 @@ export function createSimulator({
       position,
       scriptLength: script.length,
       lastActivityAt,
+      ballIntervalMs: getEffectiveBallIntervalMs(false),
     };
   }
 

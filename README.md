@@ -165,7 +165,7 @@ npm run dev:client   # React app on :5173
 | `GEMINI_MODEL` | no | Model name used for all AI calls |
 | `COMMENTARY_ENABLED` | no | `false` forces template commentary |
 | `ASK_HUMANIZE` | no | Toggles the optional friendly rewrite of Ask answers |
-| `BALL_INTERVAL_MS` | no | Time between balls (default 7000) |
+| `BALL_INTERVAL_MS` | no | Time between balls (default 2500, max 3000; values above 3000 are clamped) |
 | `IDLE_PAUSE_MS` | no | Pause simulator after no activity for this many ms (default 600000; `0` disables) |
 | `SIM_AUTOSTART` | no | `false` stops the simulator from starting by itself |
 | `MAX_WS_CLIENTS` | no | Connection cap (default 5000) |
