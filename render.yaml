@@ -1,23 +1,43 @@
+# Note: Choose a Render region that matches your Neon Postgres region where possible to minimize DB latency.
 services:
   - type: web
-    name: krikbuzz-live-api
+    name: krikbuzz-live
     runtime: node
+    region: singapore
     plan: free
-    buildCommand: npm run build
+    branch: main
+    autoDeploy: true
+    buildCommand: npm --prefix client install --include=dev && npm --prefix client run build && npm --prefix server install
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
-      - key: NODE_ENV
-        value: production
-      - key: DATABASE_URL
-        sync: false
+      - key: NODE_VERSION
+        value: "20"
       - key: JWT_SECRET
         generateValue: true
+      - key: DATABASE_URL
+        sync: false
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      - key: DEMO_FAN_EMAIL
+        sync: false
+      - key: DEMO_FAN_PASSWORD
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
-      - key: CORS_ORIGINS
-        value: https://client-six-xi-91.vercel.app
+      - key: GEMINI_MODEL
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: COMMENTARY_ENABLED
+        value: "true"
+      - key: MAX_WS_CLIENTS
+        value: "5000"
+      - key: IDLE_PAUSE_MS
+        value: "600000"
