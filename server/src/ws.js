@@ -3,6 +3,7 @@ import { query } from './db.js';
 import hub from './hub.js';
 import { toBallMessage, recordActivity } from './simulator.js';
 import { createSyncState } from './ws-sync.js';
+import { ballCache, replayLimiter } from './ball-cache.js';
 
 const MAX_BUFFERED_BYTES = 1024 * 1024; // 1 MB
 const HEARTBEAT_MS = 30_000;
@@ -49,19 +50,30 @@ function removeClient(matchId, client) {
   }
 }
 
+async function loadReplayBalls(matchId, since) {
+  const cached = ballCache.getSince(matchId, since);
+  if (cached.hit) {
+    return cached.balls;
+  }
+  return replayLimiter.run(`${matchId}:${since}`, async () => {
+    const { rows } = await query(
+      'SELECT * FROM balls WHERE match_id = $1 AND seq > $2 ORDER BY seq ASC',
+      [matchId, since]
+    );
+    return rows.map(toBallMessage);
+  });
+}
+
 async function runCatchup(matchId, client) {
   if (client.catchingUp || client.closed) return;
   client.catchingUp = true;
   client.sync.startCatchup();
 
   try {
-    const { rows } = await query(
-      'SELECT * FROM balls WHERE match_id = $1 AND seq > $2 ORDER BY seq ASC',
-      [matchId, client.sync.lastSent]
-    );
+    const balls = await loadReplayBalls(matchId, client.sync.lastSent);
     if (client.closed) return;
 
-    const toSend = client.sync.onReplay(rows.map(toBallMessage));
+    const toSend = client.sync.onReplay(balls);
     for (const msg of toSend) {
       safeSend(client.ws, JSON.stringify(msg));
     }
@@ -123,11 +135,14 @@ async function handleConnection(ws, url) {
   }
 
   try {
-    const { rows } = await query('SELECT id FROM matches WHERE id = $1', [matchId]);
-    if (ws.readyState !== WebSocket.OPEN) return;
-    if (rows.length === 0) {
-      ws.close(4404, 'match not found');
-      return;
+    if (!ballCache.hasKnownMatch(matchId)) {
+      const { rows } = await query('SELECT id FROM matches WHERE id = $1', [matchId]);
+      if (ws.readyState !== WebSocket.OPEN) return;
+      if (rows.length === 0) {
+        ws.close(4404, 'match not found');
+        return;
+      }
+      ballCache.addKnownMatch(matchId);
     }
   } catch (err) {
     console.error('WS match lookup failed:', err);
@@ -164,24 +179,28 @@ async function handleConnection(ws, url) {
   ws.on('error', cleanup);
 
   try {
-    const { rows: maxRows } = await query(
-      'SELECT COALESCE(MAX(seq), 0)::int AS max_seq FROM balls WHERE match_id = $1',
-      [matchId]
-    );
+    let maxSeq;
+    if (matchId === ballCache.matchId && ballCache.isInitialized()) {
+      maxSeq = ballCache.getMaxSeq();
+    } else {
+      maxSeq = await replayLimiter.run(`max:${matchId}`, async () => {
+        const { rows: maxRows } = await query(
+          'SELECT COALESCE(MAX(seq), 0)::int AS max_seq FROM balls WHERE match_id = $1',
+          [matchId]
+        );
+        return maxRows[0].max_seq;
+      });
+    }
     if (client.closed) return;
 
-    const maxSeq = maxRows[0].max_seq;
     if (client.sync.checkReset(maxSeq)) {
       safeSend(ws, JSON.stringify({ type: 'reset', matchId, maxSeq }));
     }
 
-    const { rows } = await query(
-      'SELECT * FROM balls WHERE match_id = $1 AND seq > $2 ORDER BY seq ASC',
-      [matchId, client.sync.lastSent]
-    );
+    const replayBalls = await loadReplayBalls(matchId, client.sync.lastSent);
     if (client.closed) return;
 
-    const replayMsgs = client.sync.onReplay(rows.map(toBallMessage));
+    const replayMsgs = client.sync.onReplay(replayBalls);
     for (const msg of replayMsgs) {
       safeSend(ws, JSON.stringify(msg));
     }

@@ -15,6 +15,7 @@ import pushRouter from './routes/push.js';
 import { startPushListener, stopPushListener } from './push.js';
 import { catchUpScoring } from './predictions-scoring.js';
 import commentary from './commentary.js';
+import { initBallCache } from './ball-cache.js';
 import { buildScript } from './simulator-script.js';
 import {
   start as startSimulator,
@@ -177,6 +178,7 @@ const PORT = process.env.PORT || 4000;
 if (process.env.NODE_ENV !== 'test' && process.env.CONTRACT_IN_PROCESS !== 'true') {
   commentary.setPausedCheck(isSimulatorPaused);
   await migrate();
+  await initBallCache('demo');
   await catchUpScoring('demo');
   await commentary.init({ script: buildScript(42), matchId: 'demo' });
   server.listen(PORT, () => {

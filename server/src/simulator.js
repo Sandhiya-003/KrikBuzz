@@ -4,6 +4,7 @@ import { buildScript } from './simulator-script.js';
 import { scoreOver } from './predictions-scoring.js';
 import commentary from './commentary.js';
 import hub from './hub.js';
+import { ballCache } from './ball-cache.js';
 
 const DEFAULT_MATCH_ID = 'demo';
 const DEFAULT_BALL_INTERVAL_MS = 2500;
@@ -63,6 +64,7 @@ export function createSimulator({
   scoreOverFn = scoreOver,
   commentaryImpl = commentary,
   hubImpl = hub,
+  ballCacheImpl = ballCache,
   now = () => Date.now(),
   setTimer = setTimeout,
   clearTimer = clearTimeout,
@@ -258,6 +260,8 @@ export function createSimulator({
       }
 
       const msg = toBallMessage(insertedRow);
+      // Append to recent-ball cache after COMMIT and before publishing to the hub
+      ballCacheImpl?.append?.(msg);
       hubImpl.publish(matchId, msg);
 
       if (cachedCommentary === null) {

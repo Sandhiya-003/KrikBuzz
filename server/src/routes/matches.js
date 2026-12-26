@@ -3,23 +3,33 @@ import { query } from '../db.js';
 import { requireAuth, requireRole } from '../auth.js';
 import { computeScoreboard, buildSnapshot } from '../scoreboard.js';
 import { bowlNext, toBallMessage } from '../simulator.js';
+import { ballCache, replayLimiter } from '../ball-cache.js';
 
 const router = Router();
 
 async function matchExists(id) {
+  if (ballCache.hasKnownMatch(id)) return true;
   const { rows } = await query('SELECT id FROM matches WHERE id = $1', [id]);
-  return rows.length > 0;
+  if (rows.length > 0) {
+    ballCache.addKnownMatch(id);
+    return true;
+  }
+  return false;
 }
 
 export async function getCurrentCycleBalls(matchId) {
-  const { rows } = await query(
-    `SELECT * FROM balls
-     WHERE match_id = $1
-       AND cycle = (SELECT MAX(cycle) FROM balls WHERE match_id = $1)
-     ORDER BY seq ASC`,
-    [matchId]
-  );
-  return rows.map(toBallMessage);
+  const cached = ballCache.getCurrentCycleBalls(matchId);
+  if (cached.hit) return cached.balls;
+  return replayLimiter.run(`cycle:${matchId}`, async () => {
+    const { rows } = await query(
+      `SELECT * FROM balls
+       WHERE match_id = $1
+         AND cycle = (SELECT MAX(cycle) FROM balls WHERE match_id = $1)
+       ORDER BY seq ASC`,
+      [matchId]
+    );
+    return rows.map(toBallMessage);
+  });
 }
 
 router.get('/', async (_req, res) => {
@@ -60,11 +70,18 @@ router.get('/:id/balls', async (req, res) => {
       return res.status(404).json({ error: 'Match not found' });
     }
 
-    const { rows } = await query(
-      'SELECT * FROM balls WHERE match_id = $1 AND seq > $2 ORDER BY seq ASC',
-      [req.params.id, since]
-    );
-    res.json({ balls: rows.map(toBallMessage) });
+    const cached = ballCache.getSince(req.params.id, since);
+    if (cached.hit) {
+      return res.json({ balls: cached.balls });
+    }
+    const balls = await replayLimiter.run(`${req.params.id}:${since}`, async () => {
+      const { rows } = await query(
+        'SELECT * FROM balls WHERE match_id = $1 AND seq > $2 ORDER BY seq ASC',
+        [req.params.id, since]
+      );
+      return rows.map(toBallMessage);
+    });
+    res.json({ balls });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to load balls' });

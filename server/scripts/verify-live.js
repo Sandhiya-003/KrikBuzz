@@ -126,7 +126,7 @@ check(
       ].join(' ')
 );
 
-// 3. Matches & moving demo
+// 3. Matches & moving demo (12 live WS balls: every gap <= 3200ms, avg <= 3000ms)
 const matchesRes = await api('/api/matches');
 const ballsRes = await api('/api/matches/demo/balls?since=0');
 const balls = ballsRes.body?.balls || [];
@@ -134,23 +134,61 @@ let consecutive = true;
 for (let i = 1; i < balls.length; i++) {
   if (balls[i].seq !== balls[i - 1].seq + 1) consecutive = false;
 }
-const snap1 = await api('/api/matches/demo/snapshot');
-await sleep(10_000);
-const snap2 = await api('/api/matches/demo/snapshot');
-const deltaBalls = (snap2.body?.lastSeq ?? 0) - (snap1.body?.lastSeq ?? 0);
-const avgInterval = deltaBalls > 0 ? Math.round(10_000 / deltaBalls) : 99_999;
+const snapBefore = await api('/api/matches/demo/snapshot');
+const pacingSince = snapBefore.body?.lastSeq ?? 0;
+
+const pacingTimes = await new Promise((resolve) => {
+  const times = [];
+  let synced = false;
+  const pWs = new WebSocket(`${WS_BASE}/ws?matchId=demo&since=${pacingSince}`);
+  const timeout = setTimeout(() => {
+    try { pWs.close(); } catch { /* ignore */ }
+    resolve(times);
+  }, 45_000);
+  pWs.addEventListener('message', (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === 'synced') {
+      synced = true;
+    } else if (msg.type === 'ball' && synced) {
+      times.push({ seq: msg.seq, at: Date.now() });
+      if (times.length >= 12) {
+        clearTimeout(timeout);
+        try { pWs.close(); } catch { /* ignore */ }
+        resolve(times);
+      }
+    }
+  });
+  pWs.addEventListener('error', () => {
+    clearTimeout(timeout);
+    resolve(times);
+  });
+});
+
+const pacingGaps = [];
+for (let i = 1; i < pacingTimes.length; i++) {
+  pacingGaps.push(pacingTimes[i].at - pacingTimes[i - 1].at);
+}
+const maxGap = pacingGaps.length ? Math.max(...pacingGaps) : 99_999;
+const avgGap = pacingGaps.length
+  ? Math.round(pacingGaps.reduce((a, b) => a + b, 0) / pacingGaps.length)
+  : 99_999;
+const pacingOk =
+  matchesRes.status === 200 &&
+  matchesRes.body?.matches?.some((m) => m.id === 'demo') &&
+  consecutive &&
+  pacingTimes.length >= 12 &&
+  maxGap <= 3200 &&
+  avgGap <= 3000;
 check(
   '3. Matches moving & consecutive seq',
-  matchesRes.status === 200 &&
-    matchesRes.body?.matches?.some((m) => m.id === 'demo') &&
-    consecutive &&
-    deltaBalls > 0 &&
-    avgInterval <= 3000,
-  `delta=${deltaBalls} in 10s, avg=${avgInterval}ms, ${fmtRes('matches', matchesRes)} ${fmtRes('snap1', snap1)} ${fmtRes('snap2', snap2)}`
+  pacingOk,
+  `balls=${pacingTimes.length}, maxGap=${maxGap}ms, avgGap=${avgGap}ms, ${fmtRes('matches', matchesRes)}`
 );
 
 // 4. WebSocket fan-out
-const since = snap2.body?.lastSeq ?? 0;
+const since = pacingTimes.length
+  ? pacingTimes[pacingTimes.length - 1].seq
+  : (snapBefore.body?.lastSeq ?? 0);
 const receipts = new Map();
 const sockets = [];
 let syncedCount = 0;
