@@ -1,7 +1,7 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { query } from './db.js';
 import hub from './hub.js';
-import { toBallMessage } from './simulator.js';
+import { toBallMessage, recordActivity } from './simulator.js';
 import { createSyncState } from './ws-sync.js';
 
 const MAX_BUFFERED_BYTES = 1024 * 1024; // 1 MB
@@ -106,6 +106,7 @@ function getOrCreateMatchEntry(matchId) {
 }
 
 async function handleConnection(ws, url) {
+  recordActivity();
   const matchId = url.searchParams.get('matchId');
   const rawSince = url.searchParams.get('since') ?? '0';
 
@@ -150,6 +151,7 @@ async function handleConnection(ws, url) {
     client.isAlive = true;
   });
   ws.on('message', () => {
+    recordActivity();
     // Public read-only stream: ignore all client messages
   });
 

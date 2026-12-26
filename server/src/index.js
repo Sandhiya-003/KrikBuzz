@@ -20,6 +20,8 @@ import {
   start as startSimulator,
   stop as stopSimulator,
   getState as getSimulatorState,
+  isPaused as isSimulatorPaused,
+  recordActivity as recordSimulatorActivity,
 } from './simulator.js';
 import {
   attachWebSocket,
@@ -100,6 +102,22 @@ app.get('/api/health/deep', async (_req, res) => {
   });
 });
 
+export function isActivityPath(pathname) {
+  if (!pathname) return false;
+  if (pathname === '/api/health' || pathname.startsWith('/api/health/')) return false;
+  if (pathname.startsWith('/api/matches') || pathname === '/api/auth' || pathname.startsWith('/api/auth/')) {
+    return true;
+  }
+  return /\/(snapshot|balls|commentary|predictions|chat|ask)(\/|$)/.test(pathname);
+}
+
+app.use((req, _res, next) => {
+  if (isActivityPath(req.path)) {
+    recordSimulatorActivity();
+  }
+  next();
+});
+
 app.use('/api/auth', authRouter);
 app.use('/api/matches', matchesRouter);
 app.use('/api/matches', predictionsRouter);
@@ -157,6 +175,7 @@ attachWebSocket(server);
 
 const PORT = process.env.PORT || 4000;
 if (process.env.NODE_ENV !== 'test' && process.env.CONTRACT_IN_PROCESS !== 'true') {
+  commentary.setPausedCheck(isSimulatorPaused);
   await migrate();
   await catchUpScoring('demo');
   await commentary.init({ script: buildScript(42), matchId: 'demo' });

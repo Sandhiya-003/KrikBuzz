@@ -16,10 +16,12 @@ export function createCommentaryOrchestrator({
   getEnabled = () => process.env.COMMENTARY_ENABLED !== 'false',
   getApiKey = () => process.env.GEMINI_API_KEY,
   getModel = () => process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+  isPaused: initialIsPaused = () => false,
 } = {}) {
   let script = [];
   let matchId = 'demo';
   let stopped = false;
+  let isPaused = initialIsPaused;
 
   const templateFallback = new Map(); // position -> template text
   const pendingBySeq = new Map(); // seq -> { seq, position, delivery, timer }
@@ -34,6 +36,7 @@ export function createCommentaryOrchestrator({
   };
 
   async function resolvePendingSeq(seq, text) {
+    if (isPaused()) return;
     const entry = pendingBySeq.get(seq);
     if (!entry) return;
     pendingBySeq.delete(seq);
@@ -61,6 +64,7 @@ export function createCommentaryOrchestrator({
   }
 
   async function backfillCurrentCycle() {
+    if (isPaused()) return;
     try {
       const { rows } = await queryFn(
         `SELECT seq FROM balls
@@ -86,7 +90,7 @@ export function createCommentaryOrchestrator({
   }
 
   async function runBatchForPositions(positions) {
-    if (positions.length === 0 || batchRunning || stopped) return;
+    if (positions.length === 0 || batchRunning || stopped || isPaused()) return;
     batchRunning = true;
     try {
       const items = positions.map((pos) => ({
@@ -150,10 +154,10 @@ export function createCommentaryOrchestrator({
     }
 
     for (let i = 0; i < missing.length; i += 20) {
-      if (stopped) return;
+      if (stopped || isPaused()) return;
       const chunk = missing.slice(i, i + 20);
       await runBatchForPositions(chunk);
-      if (i + 20 < missing.length && !stopped) {
+      if (i + 20 < missing.length && !stopped && !isPaused()) {
         await new Promise((r) => setTimer(r, warmUpPauseMs));
       }
     }
@@ -229,6 +233,10 @@ export function createCommentaryOrchestrator({
     return { ...stats };
   }
 
+  function setPausedCheck(fn) {
+    isPaused = typeof fn === 'function' ? fn : () => false;
+  }
+
   function stop() {
     stopped = true;
     for (const entry of pendingBySeq.values()) {
@@ -243,6 +251,7 @@ export function createCommentaryOrchestrator({
     onBallPublishedWithoutCommentary,
     onCycleComplete,
     getStats,
+    setPausedCheck,
     stop,
   };
 }
